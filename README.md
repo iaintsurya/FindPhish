@@ -221,6 +221,7 @@ FindPhish/
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
 ├── tests/                    28 tests
 ├── data/                     generated, not in git
+│   ├── raw/                  downloaded feeds, not in git
 ├── model.pkl                 the trained model
 ├── metrics.json              scores from the training run
 ├── evaluation.json           the honest scores quoted above
