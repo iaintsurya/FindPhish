@@ -1,57 +1,257 @@
-# PhishShield
+# FindPhish
 
-A first‑year CSE Cybersecurity project that classifies URLs (including QR‑code‑derived “quishing”) as phishing or legitimate, using a LightGBM model with SHAP explainability.  The repo includes:
+**Check a link before you click it.** FindPhish reads the text of a URL, works
+out how much it looks like a phishing page, and explains what made it decide
+that. It also reads QR codes, so it can check the "quishing" links that show
+up in posters, restaurant menus and text messages.
 
-- `data/` – sample dataset and feature engineering code
-- `src/` – training pipeline, model artefact, and SHAP explanations
-- `app/` – a minimal Streamlit web app for live URL scanning
-- `README.md` – this file
-- `requirements.txt` – required Python packages
+It works in two ways: a command line tool for quick checks, and a small web
+app for people who do not want to use a terminal.
 
-## Quick start
+```
+$ python findphish.py http://paypal-security.com/verify/login
+
+  URL        http://paypal-security.com/verify/login
+  Risk       [######################........] 74.9%
+  Verdict    SUSPICIOUS - something about this link looks off, be careful
+  Live list  not on any live phishing list
+
+  Why this verdict:
+    path_depth                 = 2          -6.404  (towards safe)
+    uses_https                 = 0          +5.170  (towards phishing)
+    brand_impostor             = 1          +1.823  (towards phishing)
+    host_entropy               = 3.8269     +1.226  (towards phishing)
+    path_length                = 13         -0.466  (towards safe)
+```
+
+---
+
+## The problem
+
+Phishing pages are cheap to make and easy to send. A page that copies the
+login screen of a bank can be online in minutes, and the link reaches people
+through email, social media, SMS and QR codes. Most people check a link by
+glancing at it, which is exactly what the attacker is counting on.
+
+The usual answer is a browser warning or a reputation service. Those work
+well, but they only know about links that have already been reported. A link
+that was created ten minutes ago has never been reported by anyone, so a
+pure reputation check says nothing about it.
+
+FindPhish takes the other side of the problem. It looks at **how the link is
+written** rather than whether anyone has complained about it yet. Certain
+things give a phishing link away in its text: a famous brand name that does
+not belong to the domain, a project name that a machine generated instead of
+a person, a path that asks you to log in.
+
+---
+
+## How it works
+
+FindPhish has two stages. They are deliberately different, because they fail
+in different ways.
+
+### Stage 1: the model
+
+A LightGBM model reads 40 features pulled out of the link text. There is no
+network call, so it works offline and takes milliseconds. Some of the
+features are obvious, some are less so:
+
+| Feature | What it catches |
+|---|---|
+| `brand_impostor` | A brand name that the domain does not actually own, like `paypal-security.com` or `facebooklogin19.blogspot.com` |
+| `brand_in_path_words` | A brand written in the path of somebody else's domain, like `evil-site.tk/paypal/login` |
+| `left_label_word_ratio` | Whether the project name in front of the domain is made of real words. Honest projects are named by people (`my-portfolio`), automated ones by machines (`x7q2k9z`) |
+| `left_label_has_date` | A date dropped into a project name, which is a common campaign marker |
+| `host_entropy` | How random the letters in the host are. Real brand domains are not random |
+| `is_shared_hosting` | Whether the page sits on a platform like `pages.dev` or `vercel.app`. This one cuts both ways, and the dataset below is built to teach that |
+| `tld_is_suspicious` | TLDs like `.zip`, `.mov` and `.xyz` that are far more common in attacks |
+| `credential_word_hits` | Words like `login`, `verify`, `suspended`, `otp` that give away a credential page |
+| `is_shortener` | Link shorteners, which hide the real destination |
+
+Every prediction comes with a SHAP explanation, so the tool can say *why* it
+reached its verdict rather than just giving a number.
+
+### Stage 2: the live list
+
+Some attacks are too well made for a text model to catch. For those, FindPhish
+checks the domain against two feeds that are updated continuously:
+
+- **CERT.PL** — domains that are serving phishing at this moment
+- **OpenPhish** — the exact addresses that are live right now
+
+If the domain is on either list, the verdict is phishing regardless of what
+the model thought. The lists are cached locally, so checking a link does not
+hit anyone's server on every call.
+
+The two stages cover different ground, which is the whole point. On the test
+set below, the model catches 73% of attacks and the live list catches 147 of
+today's 300 on its own. Together they reach 85.5% recall.
+
+---
+
+## Results
+
+Measured on 2,496 links that were **held out of training entirely**. The
+numbers below come from `evaluation.json`, written by `src/evaluate.py`.
+
+| | AUC | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Model only | 0.932 | 0.772 | 0.728 | 0.749 |
+| Both stages | 0.932 | **0.799** | **0.855** | **0.826** |
+
+Broken down by where the links came from:
+
+| Source | Links | Kind | Detection rate |
+|---|---|---|---|
+| CERT.PL, held out | 501 | phishing | 91.4% |
+| OpenPhish, live today | 300 | phishing | 41.7% |
+| Common Crawl, held out | 195 | safe | 3.6% flagged |
+| Tranco top-1M, held out | 1,500 | safe | 11.0% flagged |
+
+The live list was measured with **half of every feed deliberately kept out of
+it** before the test, so it was never being asked about a link it already had
+in its pocket. Without that step the combined number would look much better
+and would mean nothing.
+
+### Being honest about the gap
+
+The 91% detection rate on CERT.PL and the 42% on OpenPhish are very different
+numbers, and the reason is worth stating plainly. CERT.PL domains are mostly
+randomly named, newly registered and bare, which is exactly the shape the
+model learned from the blocklists. OpenPhish carries the campaigns that are
+running **right now**, and those are smarter: they hide on shared hosting
+(`sp5ct12-lumkori-biz.pages.dev`), use paths that look normal (`/blog`,
+`/help`), and borrow the look of a real brand without spelling it the obvious
+way.
+
+That is the honest state of URL-text phishing detection, and it is the reason
+FindPhish has a second stage that does not rely on the text at all. A tool
+that only did the first half would miss most of today's attacks.
+
+---
+
+## Getting it running
 
 ```bash
-# 1. Clone / cd into the project
-cd PhishShield
+git clone https://github.com/iaintsurya/FindPhish.git
+cd FindPhish
 
-# 2. Create a virtual environment (optional but recommended)
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-
-# 3. Install dependencies
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 
-# 4. Generate a small synthetic dataset (or replace with your own CSV)
-python generate_dataset.py
-
-# 5. Train the model and produce artefacts
+# build the dataset and train the model (a few minutes)
+python src/build_dataset.py
 python src/train_model.py
+python src/evaluate.py
 
-# 6. Launch the Streamlit demo
-streamlit run app.py
+# check a link
+python findphish.py https://example.com/login
+
+# check a QR code picture
+python findphish.py --qr photo.png
+
+# see why it decided what it decided
+python findphish.py --url https://example.com --explain
+
+# run the web app
+streamlit run app/app.py
 ```
 
-## Project structure
+### The commands
+
+| Command | What it does |
+|---|---|
+| `python findphish.py <link>` | Check one link |
+| `python findphish.py --qr <image>` | Read a QR code and check the link inside it |
+| `python findphish.py --file <list.txt>` | Check a file of links, one per line |
+| `python findphish.py --explain` | Show the reasons behind the verdict |
+| `python findphish.py --json` | Machine readable output, for scripting |
+| `python findphish.py --no-live` | Skip the live list check and use the model alone |
+| `python src/live_check.py <domain>` | Just check a domain against the live lists |
+| `python src/evaluate.py` | Recalculate every number in this file |
+
+---
+
+## The data
+
+Real data from real public feeds, never made up:
+
+| Source | Used for | Link |
+|---|---|---|
+| Phishing Army | training | [phishing.army](https://phishing.army/) |
+| Phishing.Database | training | [github.com/Phishing-Database](https://github.com/Phishing-Database) |
+| Tranco top-1M | safe domains | [tranco-list.eu](https://tranco-list.eu/) |
+| Common Crawl index | real safe URLs | [index.commoncrawl.org](https://index.commoncrawl.org/) |
+| CERT.PL | live list + held out test | [hole.cert.pl](https://hole.cert.pl/) |
+| OpenPhish | live list + live test | [openphish.com](https://openphish.com/) |
+
+### Two traps that had to be fixed first
+
+Both of these produced a model that scored beautifully and was worthless.
+
+**The shared hosting trap.** Phishing blocklists contain tens of thousands of
+`pages.dev`, `vercel.app` and `weebly.com` addresses, because that is where
+attackers hide them. The safe side of the dataset had only top-1M domains, so
+the model learned the shortcut "shared hosting means phishing" and then
+treated every honest site on Vercel as an attack. The fix was to pull real
+URLs from the Common Crawl index for those platforms, so the model had to
+learn to tell them apart on their own merits.
+
+**The bare domain trap.** Blocklists give bare domains, while real links
+carry paths and query strings. A model trained that way learns that a missing
+path means phishing. Both sides of the dataset now get the same treatment, so
+the only difference between them is the part that actually matters.
+
+---
+
+## Project layout
 
 ```
-PhishShield/
-├── data/
-│   └── urls.csv              # columns: url, label (0=legit,1=phishing), qr_source
-├── notebooks/
-│   └── exploratory_analysis.ipynb
+FindPhish/
+├── findphish.py              command line tool
+├── app/app.py                web app
 ├── src/
-│   └── train_model.py        # trains LightGBM, saves model.pkl + shap plot
-├── app/
-│   └── app.py               # Streamlit UI
-├── requirements.txt
-└── README.md
+│   ├── features.py           all 40 features, shared by training and scanning
+│   ├── build_dataset.py      downloads the feeds and builds the dataset
+│   ├── train_model.py        trains the model, writes model.pkl
+│   ├── evaluate.py           calculates every number in this README
+│   ├── live_check.py         checks a domain against the live lists
+│   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
+├── tests/                    25 tests
+├── data/                     generated, not in git
+├── model.pkl                 the trained model
+├── evaluation.json           the results
+└── ethics.txt                how to use this responsibly
 ```
 
-## Why this stands out
+## Tests
 
-- **Quishing focus** – includes a `qr_source` feature that captures the platform (Instagram, Twitter, etc.) where the QR code was found.
-- **URL expansion** – automatically resolves shorteners (bit.ly, tinyurl) before classification.
-- **Explainable AI** – SHAP waterfall chart per prediction, showing which features drove the decision.
-- **Deployable demo** – a one‑command Streamlit app that any reviewer can run in a browser.
-- **Ethical disclaimer** – a short `ethics.txt` note about responsible use.
+```bash
+python -m pytest tests -q
 ```
+
+25 tests covering the feature extraction, the model, and the command line
+tool end to end. They also run on every push through GitHub Actions.
+
+---
+
+## Privacy and safety
+
+FindPhish never opens the page. It never runs any code from it, it never
+sends your link anywhere, and it never asks for a username or password. The
+only network calls are the redirect follow for a known URL shortener and the
+refresh of the two public phishing lists.
+
+See `ethics.txt` for the full note. The short version: only check links you
+own or have been asked to check, and treat a warning as a reason to stop
+rather than as proof.
+
+## What I would do next
+
+- Add WHOIS domain age. New registrations are the strongest single signal
+  and it was left out here because the lookup was too slow at dataset scale.
+- Check the page content itself, behind a timeout and without executing
+  anything, for password fields and brand logos.
+- Package the scanner as a browser extension so it runs before a link opens.
