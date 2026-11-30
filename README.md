@@ -53,7 +53,7 @@ in different ways.
 
 ### Stage 1: the model
 
-A LightGBM model reads 40 features pulled out of the link text. There is no
+A LightGBM model reads 41 features pulled out of the link text. There is no
 network call, so it works offline and takes milliseconds. Some of the
 features are obvious, some are less so:
 
@@ -213,7 +213,7 @@ FindPhish/
 ├── findphish.py              command line tool
 ├── app/app.py                web app
 ├── src/
-│   ├── features.py           all 40 features, shared by training and scanning
+│   ├── features.py           all the features, shared by training and scanning
 │   ├── build_dataset.py      downloads the feeds and builds the dataset
 │   ├── train_model.py        trains the model, writes model.pkl
 │   ├── evaluate.py           calculates every number in this README
@@ -222,7 +222,9 @@ FindPhish/
 ├── tests/                    28 tests
 ├── data/                     generated, not in git
 ├── model.pkl                 the trained model
-├── evaluation.json           the results
+├── metrics.json              scores from the training run
+├── evaluation.json           the honest scores quoted above
+├── shap_summary.png          which features matter most
 └── ethics.txt                how to use this responsibly
 ```
 
