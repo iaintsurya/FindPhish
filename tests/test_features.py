@@ -108,6 +108,19 @@ def test_shortener_is_detected():
     assert build_features('https://example.com/3abc')['is_shortener'] == 0
 
 
+def test_machine_made_name_is_told_apart_from_a_real_one():
+    # a project name a person chose is made of real words
+    honest = build_features('https://my-portfolio.pages.dev/about')
+    # a project name a machine made is not
+    machine = build_features('https://x7q2k9z.pages.dev/about')
+    assert honest['left_label_word_ratio'] > machine['left_label_word_ratio']
+
+
+def test_date_in_the_project_name_is_spotted():
+    assert build_features('https://campaign-27-10-2026.pages.dev/x')['left_label_has_date'] == 1
+    assert build_features('https://my-portfolio.pages.dev/x')['left_label_has_date'] == 0
+
+
 def test_qr_source_is_recorded():
     assert build_features('https://example.com', 'qr_code')['qr_source_code'] == 1
     assert build_features('https://example.com', 'none')['qr_source_code'] == 0

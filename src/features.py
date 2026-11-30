@@ -143,7 +143,9 @@ def word_ratio(label):
     "my-portfolio" gives 1.0 because both parts are words, while
     "x7q2k9z" gives 0.0 because nothing in it is a word.
     """
-    parts = [p for p in re.split(r'[^a-z]+', (label or '').lower()) if p]
+    # Split on anything that is not a letter or a number, so "my-portfolio"
+    # becomes two words while "x7q2k9z" stays one meaningless piece.
+    parts = [p for p in re.split(r'[^a-z0-9]+', (label or '').lower()) if p]
     if not parts:
         return 0.0
     words = english_words()
