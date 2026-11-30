@@ -1,5 +1,7 @@
 # FindPhish
 
+[![Tests](https://github.com/iaintsurya/FindPhish/actions/workflows/tests.yml/badge.svg)](https://github.com/iaintsurya/FindPhish/actions/workflows/tests.yml)
+
 **Check a link before you click it.** FindPhish reads the text of a URL, works
 out how much it looks like a phishing page, and explains what made it decide
 that. It also reads QR codes, so it can check the "quishing" links that show
