@@ -1,0 +1,44 @@
+{
+  "threshold": 0.45,
+  "model_only": {
+    "AUC": 0.9387,
+    "Precision": 0.8841,
+    "Recall": 0.7141,
+    "F1": 0.7901,
+    "confusion_matrix": [
+      [
+        1425,
+        75
+      ],
+      [
+        229,
+        572
+      ]
+    ],
+    "n_samples": 2301
+  },
+  "model_by_source": {},
+  "live_list_only": {
+    "phishing_links_from_a_different_feed": 300,
+    "caught_by_live_list": 1,
+    "safe_links_checked": 1500,
+    "safe_links_flagged": 0
+  },
+  "both_stages": {
+    "AUC": 0.9387,
+    "Precision": 0.8936,
+    "Recall": 0.7865,
+    "F1": 0.8367,
+    "confusion_matrix": [
+      [
+        1425,
+        75
+      ],
+      [
+        171,
+        630
+      ]
+    ],
+    "n_samples": 2301
+  }
+}

@@ -1,0 +1,42 @@
+Responsible use
+===============
+
+FindPhish is a learning project built for a cybersecurity course. It looks at
+the text of a link and gives a risk score. Please use it responsibly.
+
+What this tool does
+-------------------
+  * It reads the link you give it as plain text.
+  * It follows a redirect when the link points at a known shortener, because
+    the real destination is what matters.
+  * It never opens the page in a browser, never runs any code from it, and
+    never asks for your username, password or any other detail.
+
+What this tool does not do
+--------------------------
+  * It does not visit the page, so it cannot see what the page really shows.
+  * A score is a warning, not a proof. A safe-looking link can still be
+    dangerous and a suspicious-looking link can be harmless. Always use your
+    own judgement.
+  * It is not a replacement for a browser warning, a password manager or
+    two factor authentication.
+
+Rules to follow
+---------------
+  * Only check links that you have been asked to check, or that belong to you.
+  * Do not use it to scan a website or a list of addresses that does not
+    belong to you. Mass checking other people's links is not okay.
+  * The data used for training comes from public blocklists that anyone can
+    download. Those lists contain URLs that were reported as phishing, so if
+    you publish a copy of the dataset, expect it to contain links to pages
+    that are still up. Keep the dataset local and do not republish it.
+  * Report any problem you find to the people who run the sites that are
+    being abused.
+
+Safety reminders
+----------------
+  * If a link asks you to sign in, open it from the official app or type the
+    address yourself instead of following the link.
+  * A company will never ask for your OTP, PIN or recovery phrase.
+  * Turn on two factor authentication. It stops most account theft even when
+    a phishing page looks convincing.

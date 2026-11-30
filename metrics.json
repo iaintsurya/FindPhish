@@ -1,22 +1,22 @@
 {
   "validation": {
-    "AUC": 0.9926,
-    "Precision": 0.9517,
-    "Recall": 0.9306,
-    "F1": 0.941,
+    "AUC": 0.9917,
+    "Precision": 0.9632,
+    "Recall": 0.93,
+    "F1": 0.9463,
     "confusion_matrix": [
       [
-        2103,
-        85
+        1736,
+        64
       ],
       [
-        125,
-        1675
+        126,
+        1674
       ]
     ],
-    "n_samples": 3988
+    "n_samples": 3600
   },
-  "n_train": 15952,
+  "n_train": 14400,
   "features": [
     "url_length",
     "host_length",
@@ -57,62 +57,62 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.8195,
-    "Precision": 0.6186,
-    "Recall": 0.4,
-    "F1": 0.4858,
+    "AUC": 0.9387,
+    "Precision": 0.8968,
+    "Recall": 0.7054,
+    "F1": 0.7897,
     "confusion_matrix": [
       [
-        1426,
-        74
+        1435,
+        65
       ],
       [
-        180,
-        120
+        236,
+        565
       ]
     ],
-    "n_samples": 1800
+    "n_samples": 2301
   },
   "top_features": [
     {
       "feature": "host_entropy",
-      "importance": 3759
+      "importance": 4246
     },
     {
       "feature": "url_length",
-      "importance": 1684
+      "importance": 1758
     },
     {
       "feature": "digit_ratio_in_host",
-      "importance": 1293
+      "importance": 1359
     },
     {
       "feature": "tld_length",
-      "importance": 1113
-    },
-    {
-      "feature": "subdomain_entropy",
-      "importance": 945
+      "importance": 1189
     },
     {
       "feature": "host_length",
-      "importance": 934
+      "importance": 1097
+    },
+    {
+      "feature": "subdomain_entropy",
+      "importance": 647
     },
     {
       "feature": "hyphen_count_in_host",
-      "importance": 480
-    },
-    {
-      "feature": "path_length",
-      "importance": 348
+      "importance": 519
     },
     {
       "feature": "num_subdomains",
-      "importance": 256
+      "importance": 318
     },
     {
-      "feature": "query_length",
-      "importance": 232
+      "feature": "tld_is_suspicious",
+      "importance": 215
+    },
+    {
+      "feature": "uses_https",
+      "importance": 172
     }
   ]
 }

@@ -13,6 +13,7 @@ import streamlit as st
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 from features import FEATURE_NAMES, build_features  # noqa: E402
+from live_check import check_url  # noqa: E402
 
 st.set_page_config(page_title='FindPhish', page_icon='🔎',
                    layout='centered')
@@ -64,7 +65,20 @@ def score(url, qr_source='none'):
     row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
                        columns=FEATURE_NAMES)
     probability = float(model.predict_proba(row)[0][1])
-    return probability, features, row
+
+    # second stage: check the domain against the live phishing list
+    listed = False
+    reason = 'the live list was not checked'
+    try:
+        result = check_url(url)
+        listed = bool(result.get('listed'))
+        reason = result.get('reason', reason)
+    except Exception:
+        reason = 'the live list could not be reached'
+    if listed:
+        probability = max(probability, 0.99)
+
+    return probability, features, row, listed, reason
 
 
 def shap_chart(url, features, row):
@@ -104,12 +118,16 @@ with tab_link:
         if not url_input.strip():
             st.warning('Paste a link first.')
         else:
-            probability, features, row = score(url_input.strip())
+            probability, features, row, listed, reason = score(url_input.strip())
             name, icon, advice = verdict(probability)
+            if listed and name != 'Phishing':
+                name, icon = 'Phishing', '🔴'
+                advice = 'This domain is on a live phishing list. Do not open it.'
             st.markdown(f'### {icon} {name}')
             st.progress(probability)
             st.write(f'**Risk score: {probability:.1%}**')
             st.info(advice)
+            st.caption(f'Live phishing list: {reason}')
             with st.expander('Why this verdict?'):
                 st.pyplot(shap_chart(url_input.strip(), features, row))
 
@@ -123,12 +141,16 @@ with tab_qr:
             st.error('No QR code could be read from that picture.')
         else:
             st.success(f'The QR code points to: {link}')
-            probability, features, row = score(link, qr_source='qr_code')
+            probability, features, row, listed, reason = score(link, qr_source='qr_code')
             name, icon, advice = verdict(probability)
+            if listed and name != 'Phishing':
+                name, icon = 'Phishing', '🔴'
+                advice = 'This domain is on a live phishing list. Do not open it.'
             st.markdown(f'### {icon} {name}')
             st.progress(probability)
             st.write(f'**Risk score: {probability:.1%}**')
             st.info(advice)
+            st.caption(f'Live phishing list: {reason}')
             with st.expander('Why this verdict?'):
                 st.pyplot(shap_chart(link, features, row))
 
