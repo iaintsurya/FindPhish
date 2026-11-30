@@ -167,8 +167,17 @@ def expand_short_url(url, timeout=3):
 
 
 def build_features(url, qr_source='none'):
-    """Turn a URL into an ordered dictionary of numeric features."""
+    """Turn a URL into an ordered dictionary of numeric features.
+
+    Most features are read from the real destination, so a shortened link is
+    judged by the page it actually leads to. The shortener flag is read from
+    the original link instead, because that stays true whether or not the
+    redirect could be followed.
+    """
     url = (url or '').strip()
+    original_host = get_host(url)
+    was_shortened = 1 if any(original_host == s or original_host.endswith('.' + s)
+                             for s in SHORTENER_DOMAINS) else 0
     expanded = expand_short_url(url)
     host = get_host(expanded)
     path = get_path(expanded)
@@ -260,8 +269,7 @@ def build_features(url, qr_source='none'):
         'brand_exact_domain': brand_exact,
         'brand_impostor': brand_impostor,
         'brand_in_path_words': brand_in_path_words,
-        'is_shortener': 1 if any(host == s or host.endswith('.' + s)
-                                 for s in SHORTENER_DOMAINS) else 0,
+        'is_shortener': was_shortened,
         'path_depth': len([p for p in path.split('/') if p]),
         'query_param_count': len(query_params),
         'has_suspicious_file_ext': 1 if path.lower().endswith(SUSPICIOUS_EXTENSIONS) else 0,

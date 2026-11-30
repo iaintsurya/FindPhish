@@ -1,0 +1,69 @@
+"""Tests for the trained model and the command line tool."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL = os.path.join(ROOT, 'model.pkl')
+
+pytestmark = pytest.mark.skipif(
+    not os.path.exists(MODEL),
+    reason='the model has not been trained yet, run src/train_model.py'
+)
+
+
+def test_model_gives_a_number_between_0_and_1():
+    import joblib
+    import pandas as pd
+
+    sys.path.insert(0, os.path.join(ROOT, 'src'))
+    from features import FEATURE_NAMES, build_features
+
+    model = joblib.load(MODEL)
+    features = build_features('https://example.com/login')
+    row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
+                       columns=FEATURE_NAMES)
+    probability = float(model.predict_proba(row)[0][1])
+    assert 0.0 <= probability <= 1.0
+
+
+def test_command_line_prints_a_verdict():
+    result = subprocess.run(
+        [sys.executable, os.path.join(ROOT, 'findphish.py'),
+         'https://example.com/login'],
+        capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0, result.stderr
+    assert 'Verdict' in result.stdout
+
+
+def test_command_line_json_output():
+    result = subprocess.run(
+        [sys.executable, os.path.join(ROOT, 'findphish.py'),
+         '--json', 'https://example.com/login'],
+        capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload[0]['verdict'] in ('PHISHING', 'SUSPICIOUS', 'SAFE')
+
+
+def test_real_brand_url_scores_lower_than_a_lookalike():
+    import joblib
+    import pandas as pd
+
+    sys.path.insert(0, os.path.join(ROOT, 'src'))
+    from features import FEATURE_NAMES, build_features
+
+    model = joblib.load(MODEL)
+
+    def probability(url):
+        features = build_features(url)
+        row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
+                           columns=FEATURE_NAMES)
+        return float(model.predict_proba(row)[0][1])
+
+    honest = probability('https://www.paypal.com/login')
+    fake = probability('http://paypal-security.com/verify/login')
+    assert fake > honest
