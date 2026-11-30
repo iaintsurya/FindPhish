@@ -39,6 +39,16 @@ POPULAR_BRANDS = (
     'wellsfargo', 'hsbc', 'sbi', 'flipkart', 'amazon.in', 'zomato',
 )
 
+# Hosting platforms where both honest sites and phishing pages live. The
+# model needs to know that a pages.dev or vercel.app address is not proof of
+# anything on its own.
+SHARED_HOSTING = (
+    'vercel.app', 'pages.dev', 'blogspot.com', 'netlify.app', 'workers.dev',
+    'web.app', 'firebaseapp.com', 'weebly.com', 'github.io', 'herokuapp.com',
+    'wixsite.com', 'square.site', 'glitch.me', 'azurewebsites.net',
+    '000webhostapp.com', 's3.amazonaws.com', 'cloudfront.net', 'app.dev',
+)
+
 # Words that make a URL readable as phishing without any lookups.
 CREDENTIAL_WORDS = ('login', 'signin', 'verify', 'account', 'password', 'secure', 'auth')
 
@@ -73,6 +83,9 @@ FEATURE_NAMES = [
     'host_entropy',
     'all_digits_host',
     'starts_with_www',
+    'is_shared_hosting',
+    'shared_hosting_subdomain_count',
+    'subdomain_entropy',
     'qr_source_code',
     'qr_source_printed',
     'qr_source_social',
@@ -181,6 +194,14 @@ def build_features(url, qr_source='none'):
     digits = sum(ch.isdigit() for ch in host)
     hyphens = host.count('-')
 
+    # Is this address sitting on a shared hosting platform, and how many
+    # subdomain labels were bolted onto it?
+    shared_hosting = 1 if any(host == p or host.endswith('.' + p)
+                              for p in SHARED_HOSTING) else 0
+    sub_labels = labels[:-2] if len(labels) > 2 else []
+    shared_sub_count = len(sub_labels) if shared_hosting else 0
+    subdomain_entropy = round(shannon_entropy(''.join(sub_labels)), 4)
+
     src = qr_source if qr_source in QR_SOURCES else 'none'
 
     features = {
@@ -213,6 +234,9 @@ def build_features(url, qr_source='none'):
         'host_entropy': round(shannon_entropy(host), 4),
         'all_digits_host': 1 if host and host.replace('.', '').isdigit() else 0,
         'starts_with_www': 1 if host.startswith('www.') else 0,
+        'is_shared_hosting': shared_hosting,
+        'shared_hosting_subdomain_count': shared_sub_count,
+        'subdomain_entropy': subdomain_entropy,
         'qr_source_code': 1 if src == 'qr_code' else 0,
         'qr_source_printed': 1 if src == 'printed' else 0,
         'qr_source_social': 1 if src == 'social_media' else 0,
