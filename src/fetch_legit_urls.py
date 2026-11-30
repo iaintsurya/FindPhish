@@ -80,6 +80,19 @@ def save_partial():
         handle.write('\n'.join(unique))
 
 
+def save_partial():
+    """Write what we have so far, so a slow run never loses finished work."""
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    seen = set()
+    unique = []
+    for url in _results:
+        if url not in seen:
+            seen.add(url)
+            unique.append(url)
+    with open(OUT, 'w', encoding='utf-8') as handle:
+        handle.write('\n'.join(unique))
+
+
 def query_index(domain, limit=40, retries=4):
     """Ask the Common Crawl index for URLs under a domain.
 
@@ -133,6 +146,7 @@ def collect(domain, limit, shared):
         urls.append(url)
     with _results_lock:
         _results.extend(urls)
+        save_partial()
         save_partial()
     with _print_lock:
         print(f'  {domain:26s} {len(urls):4d} urls', flush=True)
