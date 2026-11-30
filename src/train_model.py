@@ -79,6 +79,8 @@ def main():
         metrics['fresh_test'] = score(model, X_fresh, y_fresh)
         print('\nfresh test set (never seen during training)')
         print(json.dumps(metrics['fresh_test'], indent=2))
+
+        # The two stages of FindPhish are measured properly by evaluate.py
     else:
         print('\nno fresh test set found, run build_dataset.py first')
 

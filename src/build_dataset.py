@@ -101,6 +101,23 @@ def load_phishing_database():
     return rows
 
 
+def load_certpl():
+    """CERT.PL list of domains that are serving phishing right now.
+
+    This list is kept separately from the training feeds. Most of its entries
+    are not in any of the lists used for training, which makes it a fair
+    test of how the model handles attacks it has never seen.
+    """
+    path = fetch('https://hole.cert.pl/domains/domains.txt', 'certpl.txt')
+    rows = []
+    with open(path, encoding='utf-8', errors='ignore') as f:
+        for line in f:
+            line = line.strip().lower()
+            if line and not line.startswith('#'):
+                rows.append(('http://' + line + '/', 'certpl'))
+    return rows
+
+
 def load_tranco():
     path = fetch('https://tranco-list.eu/top-1m.csv.zip', 'tranco.csv.zip')
     with zipfile.ZipFile(path) as z:
@@ -146,6 +163,7 @@ def main(n_legit=9000, seed=42):
     openphish = load_openphish()
     army = load_phishing_army()
     database = load_phishing_database()
+    certpl = load_certpl()
     tranco = load_tranco()
     crawl_legit = load_crawl_legit()
 
@@ -175,6 +193,7 @@ def main(n_legit=9000, seed=42):
     legit_domains = tranco_domains[:n_legit]
     fresh_legit_domains = tranco_domains[n_legit:n_legit + 1500]
 
+
     # training pool: phishing army + as many legit domains as we have phish
     legit_pool = build_legit(legit_domains, rng)
     phish_pool = [(add_path_and_query(url, rng), src) for url, src in army_urls]
@@ -191,8 +210,8 @@ def main(n_legit=9000, seed=42):
     # honest sites hosted on pages.dev, vercel.app, weebly.com and similar
     # platforms. Without them the model treats shared hosting as proof of
     # phishing and misses most modern campaigns.
-    if crawl_legit:
-        rows += [{'url': u, 'label': 0, 'source': s} for u, s in crawl_legit]
+    # The Common Crawl URLs are held back for the test set, so the reported
+    # score covers safe pages the model has never seen.
 
     rng.shuffle(rows)
 
@@ -200,7 +219,20 @@ def main(n_legit=9000, seed=42):
     fresh_legit = build_legit(fresh_legit_domains, rng)
     fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'tranco_fresh'} for u, s in fresh_legit]
+    fresh_rows += [{'url': u, 'label': 0, 'source': 'commoncrawl_fresh'} for u, s in crawl_legit]
     fresh_rows += [{'url': u, 'label': 1, 'source': s} for u, s in fresh_phish]
+
+    # CERT.PL entries are the fairest test of all: they are mostly absent
+    # from the training lists, so they show how the model handles attacks
+    # that were not part of what it learned.
+    training_hosts = {url.split('/')[2].lower()
+                      for url, _ in army + database + openphish}
+    certpl_only = [(url, src) for url, src in certpl
+                   if url.split('/')[2].lower() not in training_hosts]
+    rng.shuffle(certpl_only)
+    certpl_only = certpl_only[:4000]
+    fresh_rows += [{'url': u, 'label': 1, 'source': 'certpl_fresh'}
+                   for u, s in certpl_only]
     rng.shuffle(fresh_rows)
 
     os.makedirs(os.path.dirname(TRAIN_OUT), exist_ok=True)

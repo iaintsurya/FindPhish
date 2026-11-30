@@ -16,6 +16,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src'))
 from features import FEATURE_NAMES, build_features  # noqa: E402
+from live_check import check_url  # noqa: E402
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(ROOT, 'model.pkl')
@@ -43,15 +44,40 @@ def verdict_for(probability):
     return 'SAFE', 'no phishing signs found in the link'
 
 
-def score_url(url, qr_source='none'):
+def score_url(url, qr_source='none', live=True):
+    """Score a link with the model, then check it against the live list.
+
+    The two checks work together. The model reads the shape of the link and
+    catches new tricks it has never seen. The live list catches domains that
+    are already known to be serving phishing, even when the link looks
+    harmless on the surface.
+    """
     model = get_model()
     features = build_features(url, qr_source)
     row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
                        columns=FEATURE_NAMES)
     probability = float(model.predict_proba(row)[0][1])
+
+    listed = False
+    live_reason = 'live list was not checked'
+    if live:
+        try:
+            result = check_url(url)
+            listed = bool(result.get('listed'))
+            live_reason = result.get('reason', live_reason)
+        except Exception:
+            live_reason = 'live list could not be reached'
+
+    if listed:
+        probability = max(probability, 0.99)
+
     label, advice = verdict_for(probability)
+    if listed and label != 'PHISHING':
+        label = 'PHISHING'
+        advice = 'this domain is on a live phishing list, do not open it'
     return {'url': url, 'probability': probability, 'verdict': label,
-            'advice': advice, 'features': features}
+            'advice': advice, 'features': features,
+            'live_listed': listed, 'live_reason': live_reason}
 
 
 def explain_url(url, qr_source='none'):
@@ -121,6 +147,7 @@ def print_result(result, explain=False):
     print(f'  URL        {result["url"]}')
     print(f'  Risk       [{bar}] {result["probability"]:.1%}')
     print(f'  Verdict    {result["verdict"]} - {result["advice"]}')
+    print(f'  Live list  {result["live_reason"]}')
     if explain:
         path, contributions, values = explain_url(result['url'])
         print('\n  Why this verdict:')
@@ -141,6 +168,8 @@ def main():
     parser.add_argument('--explain', action='store_true',
                         help='show the reasons behind the verdict')
     parser.add_argument('--json', action='store_true', help='print results as JSON')
+    parser.add_argument('--no-live', action='store_true',
+                        help='skip the live phishing list check')
     args = parser.parse_args()
 
     url = args.url or args.url_flag
@@ -149,15 +178,15 @@ def main():
     if args.qr:
         url = read_qr_image(args.qr)
         print(f'QR code contains: {url}')
-        results.append(score_url(url, qr_source='qr_code'))
+        results.append(score_url(url, qr_source='qr_code', live=not args.no_live))
     elif args.file:
         with open(args.file, encoding='utf-8') as handle:
             for line in handle:
                 line = line.strip()
                 if line and not line.startswith('#'):
-                    results.append(score_url(line))
+                    results.append(score_url(line, live=not args.no_live))
     elif url:
-        results.append(score_url(url))
+        results.append(score_url(url, live=not args.no_live))
     else:
         parser.print_help()
         return
