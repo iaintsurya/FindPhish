@@ -143,16 +143,16 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# build the dataset and train the model (a few minutes)
-python src/build_dataset.py
-python src/train_model.py
-python src/evaluate.py
-
-# check a link
+# check a link right away, the trained model is in the repo
 python findphish.py https://example.com/login
 
 # check a QR code picture
 python findphish.py --qr photo.png
+
+# rebuild the dataset and train the model from scratch (a few minutes)
+python src/build_dataset.py
+python src/train_model.py
+python src/evaluate.py
 
 # see why it decided what it decided
 python findphish.py --url https://example.com --explain
@@ -225,7 +225,7 @@ FindPhish/
 ├── data/
 │   ├── wordlist.txt          English words, used to spot machine made names
 │   ├── raw/                  downloaded feeds, not in git
-├── model.pkl                 the trained model
+├── model.pkl                 the trained model, committed so it works right away
 ├── metrics.json              scores from the training run
 ├── evaluation.json           the honest scores quoted above
 ├── shap_summary.png          which features matter most
