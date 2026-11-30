@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Environments
+.venv/
+venv/
+env/
+
+# Model artefacts are large binaries, keep them out of the repo
+*.pkl
+*.joblib
+
+# Downloaded raw feeds and generated datasets
+data/raw/
+data/urls.csv
+data/test_fresh.csv
+
+# Local files
+.DS_Store
+.idea/
+.vscode/
+*.log
