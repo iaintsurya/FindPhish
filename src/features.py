@@ -74,8 +74,9 @@ FEATURE_NAMES = [
     'underscore_in_host',
     'keyword_hits',
     'credential_word_hits',
-    'brand_in_host',
-    'brand_in_path',
+    'brand_exact_domain',
+    'brand_impostor',
+    'brand_in_path_words',
     'is_shortener',
     'path_depth',
     'query_param_count',
@@ -181,13 +182,45 @@ def build_features(url, qr_source='none'):
     keyword_hits = sum(1 for kw in SUSPICIOUS_KEYWORDS if kw in lowered)
     credential_hits = sum(1 for kw in CREDENTIAL_WORDS if kw in lowered)
 
-    brand_in_host = 0
-    brand_in_path = 0
+    # Brand handling. A phishing page usually wears a famous name without
+    # being that company: paypal-security.com, facebooklogin19.blogspot.com.
+    # The only trustworthy case is when the registrable domain is exactly
+    # the brand domain itself, so the three cases are kept apart.
+    brand_exact = 0
+    brand_impostor = 0
+
+    # Brand handling. A phishing page usually wears a famous name without
+    # being that company: paypal-security.com, facebooklogin19.blogspot.com.
+    # The only trustworthy case is when the domain itself is the brand, so
+    # "paypal.com" is fine while "paypal-security.com" is an impostor.
+    reg_stem = reg_domain.rsplit('.', 1)[0]
+    host_labels = [label for label in host.split('.') if label]
+    path_labels = [label for label in re.split(r'[^a-z0-9]+', path.lower()) if label]
+
+    def wears_brand(brand):
+        # a label such as facebooklogin19 or paypal-security still counts
+        for label in host_labels + path_labels:
+            if label.startswith(brand):
+                return True
+        return False
+
     for brand in POPULAR_BRANDS:
-        if brand in reg_domain:
-            brand_in_host = 1
-        elif brand in host or brand in path.lower():
-            brand_in_path = 1
+        if reg_stem == brand:
+            brand_exact = 1
+            break
+    for brand in POPULAR_BRANDS:
+        if reg_stem == brand:
+            continue  # the brand really owns this domain
+        if wears_brand(brand):
+            brand_impostor = 1
+            break
+
+    # A brand written out in the path (for example /paypal/login) while the
+    # domain belongs to somebody else is a very common lure.
+    brand_in_path_words = 0
+    for brand in POPULAR_BRANDS:
+        if brand in path_labels and reg_stem != brand:
+            brand_in_path_words = 1
             break
 
     query_params = [p for p in query.split('&') if p]
@@ -224,8 +257,9 @@ def build_features(url, qr_source='none'):
         'underscore_in_host': 1 if '_' in host else 0,
         'keyword_hits': keyword_hits,
         'credential_word_hits': credential_hits,
-        'brand_in_host': brand_in_host,
-        'brand_in_path': brand_in_path,
+        'brand_exact_domain': brand_exact,
+        'brand_impostor': brand_impostor,
+        'brand_in_path_words': brand_in_path_words,
         'is_shortener': 1 if any(host == s or host.endswith('.' + s)
                                  for s in SHORTENER_DOMAINS) else 0,
         'path_depth': len([p for p in path.split('/') if p]),

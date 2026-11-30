@@ -21,6 +21,7 @@ import json
 import os
 import random
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -54,33 +55,37 @@ POPULAR = [
     'pytorch.org', 'openai.com', 'arxiv.org', 'mit.edu', 'stanford.edu',
     'coursera.org', 'udemy.com', 'khanacademy.org', 'edx.org', 'github.io',
     'dev.to', 'hashnode.dev', 'substack.com', 'notion.site', 'figma.com',
-    'canva.com', 'discord.com', 'twitch.tv', 'steamcommunity.com', 'epicgames.com',
-    'chess.com', 'duolingo.com', 'quizlet.com', 'searx.be', 'startpage.com',
-    'duckduckgo.com', 'ecosia.org', 'brave.com', 'yandex.com', 'baidu.com',
+    'canva.com', 'discord.com', 'twitch.tv', 'steamcommunity.com',
+    'epicgames.com', 'chess.com', 'duolingo.com', 'quizlet.com',
     'sciencedirect.com', 'jstor.org', 'springer.com', 'ieee.org', 'acm.org',
     'w3schools.com', 'geeksforgeeks.org', 'leetcode.com', 'codechef.com',
-    'sportschau.com', 'espncricinfo.com', 'transfermarkt.com', 'olympics.com',
-    'nationalgeographic.com', 'smithsonianmag.com', 'ted.com', 'coursera.org',
     'ikea.com', 'nike.com', 'zara.com', 'hm.com', 'uniqlo.com',
 ]
 
 _print_lock = threading.Lock()
+_results = []
+_results_lock = threading.Lock()
 
 
-def query_index(domain, limit=40, retries=3):
-    """Ask the Common Crawl index for URLs under a domain."""
-    params = urllib.parse.urlencode({
-        'url': domain,
-        'matchType': 'domain',
-        'output': 'json',
-        'limit': limit,
-        'collapse': 'urlkey',
-    })
-    url = f'{INDEX}?{params}'
+def query_index(domain, limit=40, retries=4):
+    """Ask the Common Crawl index for URLs under a domain.
+
+    The index often times out on big domains, so every request is retried
+    with a growing pause and a smaller limit before giving up.
+    """
     for attempt in range(retries):
+        current_limit = limit if attempt < 2 else max(10, limit // (attempt + 1))
+        params = urllib.parse.urlencode({
+            'url': domain,
+            'matchType': 'domain',
+            'output': 'json',
+            'limit': current_limit,
+            'collapse': 'urlkey',
+        })
+        url = f'{INDEX}?{params}'
         try:
             request = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(request, timeout=90) as response:
+            with urllib.request.urlopen(request, timeout=60) as response:
                 payload = response.read().decode('utf-8', 'ignore')
             rows = []
             for line in payload.splitlines():
@@ -90,10 +95,11 @@ def query_index(domain, limit=40, retries=3):
                         rows.append(json.loads(line))
                     except json.JSONDecodeError:
                         continue
-            return rows
+            if rows:
+                return rows
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError):
-            if attempt == retries - 1:
-                return []
+            pass
+        time.sleep(2 + attempt * 3)
     return []
 
 
@@ -112,16 +118,18 @@ def collect(domain, limit, shared):
                ('.png', '.jpg', '.jpeg', '.gif', '.svg', '.css', '.js', '.zip', '.pdf')):
             continue
         urls.append(url)
+    with _results_lock:
+        _results.extend(urls)
     with _print_lock:
-        print(f'  {domain:26s} {len(urls):4d} urls')
+        print(f'  {domain:26s} {len(urls):4d} urls', flush=True)
     return urls
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--limit', type=int, default=120,
-                        help='how many URLs to pull per domain')
-    parser.add_argument('--domains', type=int, default=80,
+    parser.add_argument('--limit', type=int, default=60,
+                        help='how many URLs to pull per popular domain')
+    parser.add_argument('--domains', type=int, default=45,
                         help='how many popular domains to sample')
     args = parser.parse_args()
 
@@ -130,19 +138,15 @@ def main():
     random.shuffle(popular)
     popular = popular[:args.domains]
     targets = [(d, args.limit, False) for d in popular] + \
-              [(d, max(args.limit * 4, 400), True) for d in SHARED_HOSTING]
+              [(d, max(args.limit * 3, 200), True) for d in SHARED_HOSTING]
 
-    print('pulling legitimate URLs from the Common Crawl index')
-    results = []
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        futures = [pool.submit(collect, d, lim, sh) for d, lim, sh in targets]
-        for future in futures:
-            results.extend(future.result())
+    print('pulling legitimate URLs from the Common Crawl index', flush=True)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(lambda t: collect(*t), targets))
 
-    # de-duplicate, keep order
     seen = set()
     unique = []
-    for url in results:
+    for url in _results:
         if url not in seen:
             seen.add(url)
             unique.append(url)
@@ -150,7 +154,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as handle:
         handle.write('\n'.join(unique))
-    print(f'\nwrote {len(unique)} legitimate URLs to {OUT}')
+    print(f'\nwrote {len(unique)} legitimate URLs to {OUT}', flush=True)
 
 
 if __name__ == '__main__':
