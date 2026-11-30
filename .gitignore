@@ -9,9 +9,10 @@ __pycache__/
 venv/
 env/
 
-# Model artefacts are large binaries, keep them out of the repo
-*.pkl
+# The trained model is committed on purpose so the tool works straight away.
+# Any other large model file is not.
 *.joblib
+model-*.pkl
 
 # Downloaded raw feeds and generated datasets
 data/raw/
