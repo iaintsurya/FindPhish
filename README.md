@@ -14,16 +14,16 @@ app for people who do not want to use a terminal.
 $ python findphish.py http://paypal-security.com/verify/login
 
   URL        http://paypal-security.com/verify/login
-  Risk       [############################...] 89.2%
+  Risk       [############################...] 89.4%
   Verdict    PHISHING - very likely a phishing link, do not open it
   Live list  not on any live phishing list
 
   Why this verdict:
-    uses_https                 = 0          +4.308  (towards phishing)
-    brand_impostor             = 1          +1.074  (towards phishing)
-    hyphen_count_in_host       = 1          +0.754  (towards phishing)
-    subdomain_entropy          = 0.0        -0.665  (towards safe)
-    left_label_word_ratio      = 1.0        -0.639  (towards safe)
+    uses_https                 = 0          +4.318  (towards phishing)
+    brand_impostor             = 1          +1.126  (towards phishing)
+    hyphen_count_in_host       = 1          +1.065  (towards phishing)
+    subdomain_entropy          = 0.0        -0.702  (towards safe)
+    left_label_word_ratio      = 1.0        -0.615  (towards safe)
 ```
 
 ---
