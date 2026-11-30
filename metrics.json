@@ -1,17 +1,17 @@
 {
   "validation": {
-    "AUC": 0.9976,
-    "Precision": 0.9755,
-    "Recall": 0.9717,
-    "F1": 0.9736,
+    "AUC": 0.9926,
+    "Precision": 0.9517,
+    "Recall": 0.9306,
+    "F1": 0.941,
     "confusion_matrix": [
       [
-        2144,
-        44
+        2103,
+        85
       ],
       [
-        51,
-        1749
+        125,
+        1675
       ]
     ],
     "n_samples": 3988
@@ -37,8 +37,9 @@
     "underscore_in_host",
     "keyword_hits",
     "credential_word_hits",
-    "brand_in_host",
-    "brand_in_path",
+    "brand_exact_domain",
+    "brand_impostor",
+    "brand_in_path_words",
     "is_shortener",
     "path_depth",
     "query_param_count",
@@ -56,18 +57,18 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.7685,
-    "Precision": 0.7312,
-    "Recall": 0.39,
-    "F1": 0.5087,
+    "AUC": 0.8195,
+    "Precision": 0.6186,
+    "Recall": 0.4,
+    "F1": 0.4858,
     "confusion_matrix": [
       [
-        1457,
-        43
+        1426,
+        74
       ],
       [
-        183,
-        117
+        180,
+        120
       ]
     ],
     "n_samples": 1800
@@ -75,43 +76,43 @@
   "top_features": [
     {
       "feature": "host_entropy",
-      "importance": 3689
+      "importance": 3759
     },
     {
       "feature": "url_length",
-      "importance": 1577
+      "importance": 1684
     },
     {
       "feature": "digit_ratio_in_host",
-      "importance": 1541
-    },
-    {
-      "feature": "host_length",
-      "importance": 1193
+      "importance": 1293
     },
     {
       "feature": "tld_length",
-      "importance": 1137
+      "importance": 1113
     },
     {
       "feature": "subdomain_entropy",
-      "importance": 753
+      "importance": 945
+    },
+    {
+      "feature": "host_length",
+      "importance": 934
     },
     {
       "feature": "hyphen_count_in_host",
-      "importance": 467
+      "importance": 480
     },
     {
       "feature": "path_length",
-      "importance": 338
+      "importance": 348
     },
     {
       "feature": "num_subdomains",
-      "importance": 243
+      "importance": 256
     },
     {
       "feature": "query_length",
-      "importance": 229
+      "importance": 232
     }
   ]
 }
