@@ -226,6 +226,7 @@ FindPhish/
 │   ├── wordlist.txt          English words, used to spot machine made names
 │   ├── raw/                  downloaded feeds, not in git
 ├── model.pkl                 the trained model, committed so it works right away
+│   (1.4 MB, so the tool is usable the moment you clone the repo)
 ├── metrics.json              scores from the training run
 ├── evaluation.json           the honest scores quoted above
 ├── shap_summary.png          which features matter most
