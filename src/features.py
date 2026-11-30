@@ -1,0 +1,222 @@
+"""Feature extraction for FindPhish.
+
+Everything here is computed offline from the URL string itself, so scanning a
+URL never needs a network round trip (except for optional short-link expansion).
+
+The same module is used by the trainer, the command line tool and the web app,
+so the features can never drift apart between training and prediction.
+"""
+import math
+import re
+from collections import Counter
+
+# Domains that hide the real destination behind a redirect.
+SHORTENER_DOMAINS = (
+    'bit.ly', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'buff.ly', 'goo.gl',
+    'cutt.ly', 'rb.gy', 'shorturl.at', 'rebrand.ly', 't.ly', 'lnkd.in',
+)
+
+# Top level domains that show up far more often in attacks than in real use.
+SUSPICIOUS_TLDS = (
+    'zip', 'mov', 'xyz', 'top', 'click', 'link', 'gq', 'cf', 'tk', 'ml',
+    'work', 'rest', 'country', 'kim', 'men', 'buzz',
+)
+
+# Words that appear in the landing pages of credential harvesting pages.
+SUSPICIOUS_KEYWORDS = (
+    'login', 'log-in', 'signin', 'sign-in', 'verify', 'verification',
+    'account', 'update', 'confirm', 'secure', 'security', 'unlock',
+    'suspended', 'billing', 'payment', 'wallet', 'seed', 'recover',
+    'reactivate', 'webscr', 'auth', 'session', 'password', 'otp', '2fa',
+)
+
+# Brands that get impersonated; the real brand must appear in the registrable
+# domain, not just in a subdomain or the path.
+POPULAR_BRANDS = (
+    'google', 'facebook', 'instagram', 'whatsapp', 'amazon', 'paypal',
+    'netflix', 'microsoft', 'apple', 'linkedin', 'telegram', 'twitter',
+    'youtube', 'spotify', 'binance', 'coinbase', 'metamask', 'chase',
+    'wellsfargo', 'hsbc', 'sbi', 'flipkart', 'amazon.in', 'zomato',
+)
+
+# Words that make a URL readable as phishing without any lookups.
+CREDENTIAL_WORDS = ('login', 'signin', 'verify', 'account', 'password', 'secure', 'auth')
+
+QR_SOURCES = ['none', 'qr_code', 'printed', 'social_media', 'email', 'sms']
+
+FEATURE_NAMES = [
+    'url_length',
+    'host_length',
+    'path_length',
+    'query_length',
+    'num_subdomains',
+    'num_dots',
+    'tld_length',
+    'tld_is_suspicious',
+    'uses_https',
+    'host_is_ip',
+    'has_at_symbol',
+    'has_punycode',
+    'has_port',
+    'has_double_slash',
+    'digit_ratio_in_host',
+    'hyphen_count_in_host',
+    'underscore_in_host',
+    'keyword_hits',
+    'credential_word_hits',
+    'brand_in_host',
+    'brand_in_path',
+    'is_shortener',
+    'path_depth',
+    'query_param_count',
+    'has_suspicious_file_ext',
+    'host_entropy',
+    'all_digits_host',
+    'starts_with_www',
+    'qr_source_code',
+    'qr_source_printed',
+    'qr_source_social',
+    'qr_source_email',
+    'qr_source_sms',
+]
+
+SUSPICIOUS_EXTENSIONS = ('.exe', '.apk', '.scr', '.zip', '.msi', '.bat', '.ps1', '.dmg', '.jar')
+
+
+def _safe_div(a, b):
+    return a / b if b else 0.0
+
+
+def get_host(url):
+    """Return the host part of a URL (without scheme, port or path)."""
+    if not url:
+        return ''
+    without_scheme = re.sub(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://', '', url)
+    host = without_scheme.split('/')[0].split('?')[0].split('#')[0]
+    host = host.split('@')[-1]          # drop credentials
+    host = host.split(':')[0]            # drop port
+    return host.lower()
+
+
+def get_path(url):
+    without_scheme = re.sub(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://', '', url)
+    rest = without_scheme.split('/', 1)
+    return '/' + rest[1] if len(rest) > 1 else '/'
+
+
+def get_query(url):
+    return url.split('?', 1)[1].split('#')[0] if '?' in url else ''
+
+
+def get_tld(host):
+    parts = host.split('.')
+    return parts[-1] if len(parts) > 1 else ''
+
+
+def registrable_domain(host):
+    """Approximate the registrable domain (handles two level suffixes like co.uk)."""
+    parts = host.split('.')
+    if len(parts) <= 2:
+        return host
+    two_level = ('co.uk', 'org.uk', 'ac.uk', 'gov.in', 'co.in', 'com.au',
+                 'com.br', 'co.jp', 'co.nz', 'com.sg', 'co.za')
+    if '.'.join(parts[-2:]) in two_level and len(parts) >= 3:
+        return '.'.join(parts[-3:])
+    return '.'.join(parts[-2:])
+
+
+def shannon_entropy(text):
+    if not text:
+        return 0.0
+    counts = Counter(text)
+    length = len(text)
+    return -sum((c / length) * math.log2(c / length) for c in counts.values())
+
+
+def expand_short_url(url, timeout=3):
+    """Follow a redirect if the URL points at a known shortener.
+
+    Uses a plain HTTP request with redirects enabled. Any failure (offline,
+    timeout, blocked) returns the original URL, so scanning never breaks.
+    """
+    import requests
+
+    host = get_host(url)
+    if not any(host == s or host.endswith('.' + s) for s in SHORTENER_DOMAINS):
+        return url
+    try:
+        response = requests.get(url, allow_redirects=True, timeout=timeout,
+                                headers={'User-Agent': 'Mozilla/5.0'})
+        return response.url
+    except Exception:
+        return url
+
+
+def build_features(url, qr_source='none'):
+    """Turn a URL into an ordered dictionary of numeric features."""
+    url = (url or '').strip()
+    expanded = expand_short_url(url)
+    host = get_host(expanded)
+    path = get_path(expanded)
+    query = get_query(expanded)
+
+    labels = host.split('.') if host else []
+    tld = get_tld(host)
+    reg_domain = registrable_domain(host)
+    lowered = expanded.lower()
+
+    keyword_hits = sum(1 for kw in SUSPICIOUS_KEYWORDS if kw in lowered)
+    credential_hits = sum(1 for kw in CREDENTIAL_WORDS if kw in lowered)
+
+    brand_in_host = 0
+    brand_in_path = 0
+    for brand in POPULAR_BRANDS:
+        if brand in reg_domain:
+            brand_in_host = 1
+        elif brand in host or brand in path.lower():
+            brand_in_path = 1
+            break
+
+    query_params = [p for p in query.split('&') if p]
+    digits = sum(ch.isdigit() for ch in host)
+    hyphens = host.count('-')
+
+    src = qr_source if qr_source in QR_SOURCES else 'none'
+
+    features = {
+        'url_length': len(expanded),
+        'host_length': len(host),
+        'path_length': len(path),
+        'query_length': len(query),
+        'num_subdomains': max(0, len(labels) - 2),
+        'num_dots': host.count('.'),
+        'tld_length': len(tld),
+        'tld_is_suspicious': 1 if tld in SUSPICIOUS_TLDS else 0,
+        'uses_https': 1 if expanded.lower().startswith('https://') else 0,
+        'host_is_ip': 1 if re.fullmatch(r'\d{1,3}(\.\d{1,3}){3}', host) else 0,
+        'has_at_symbol': 1 if '@' in expanded else 0,
+        'has_punycode': 1 if 'xn--' in host else 0,
+        'has_port': 1 if re.search(r':\d{2,5}(/|$|\?)', expanded) else 0,
+        'has_double_slash': 1 if '//' in expanded.split('://', 1)[-1] else 0,
+        'digit_ratio_in_host': round(_safe_div(digits, len(host)), 4),
+        'hyphen_count_in_host': hyphens,
+        'underscore_in_host': 1 if '_' in host else 0,
+        'keyword_hits': keyword_hits,
+        'credential_word_hits': credential_hits,
+        'brand_in_host': brand_in_host,
+        'brand_in_path': brand_in_path,
+        'is_shortener': 1 if any(host == s or host.endswith('.' + s)
+                                 for s in SHORTENER_DOMAINS) else 0,
+        'path_depth': len([p for p in path.split('/') if p]),
+        'query_param_count': len(query_params),
+        'has_suspicious_file_ext': 1 if path.lower().endswith(SUSPICIOUS_EXTENSIONS) else 0,
+        'host_entropy': round(shannon_entropy(host), 4),
+        'all_digits_host': 1 if host and host.replace('.', '').isdigit() else 0,
+        'starts_with_www': 1 if host.startswith('www.') else 0,
+        'qr_source_code': 1 if src == 'qr_code' else 0,
+        'qr_source_printed': 1 if src == 'printed' else 0,
+        'qr_source_social': 1 if src == 'social_media' else 0,
+        'qr_source_email': 1 if src == 'email' else 0,
+        'qr_source_sms': 1 if src == 'sms' else 0,
+    }
+    return {name: features[name] for name in FEATURE_NAMES}
