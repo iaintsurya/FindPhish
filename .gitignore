@@ -18,6 +18,9 @@ data/raw/
 data/urls.csv
 data/test_fresh.csv
 
+# The word list is part of the project and must be committed
+!data/wordlist.txt
+
 # Local files
 .DS_Store
 .idea/
