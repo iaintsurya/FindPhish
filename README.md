@@ -237,7 +237,8 @@ python -m pytest tests -q
 ```
 
 28 tests covering the feature extraction, the model, and the command line
-tool end to end. They also run on every push through GitHub Actions.
+tool end to end. They also run on every push through GitHub Actions, which is
+how the missing word list on non Linux machines was found and fixed.
 
 ---
 
