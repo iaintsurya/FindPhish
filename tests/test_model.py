@@ -49,6 +49,18 @@ def test_command_line_json_output():
     assert payload[0]['verdict'] in ('PHISHING', 'SUSPICIOUS', 'SAFE')
 
 
+def test_live_check_finds_a_known_bad_domain():
+    sys.path.insert(0, os.path.join(ROOT, 'src'))
+    from live_check import check_domain
+
+    # a domain that is on the CERT.PL list
+    result = check_domain('0-ilxrc-w285.p9bckp.sbs')
+    assert result['listed'] is True
+
+    # an ordinary site should not be flagged
+    assert check_domain('github.com')['listed'] is False
+
+
 def test_real_brand_url_scores_lower_than_a_lookalike():
     import joblib
     import pandas as pd
