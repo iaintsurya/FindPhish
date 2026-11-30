@@ -84,6 +84,22 @@ def test_brand_lookalike_is_an_impostor():
         assert build_features(url)['brand_impostor'] == 1, url
 
 
+def test_more_brand_lookalikes_are_caught():
+    for url in ['https://docusign-secure.viewer.net/sign',
+                'https://netbank-secure.hdfc-login.xyz/verify',
+                'https://microsoftonline-account.live.com/signin']:
+        assert build_features(url)['brand_impostor'] == 1, url
+
+
+def test_real_versions_of_those_brands_are_not_flagged():
+    for url in ['https://www.docusign.com/sign',
+                'https://www.microsoftonline.com/signin',
+                'https://www.google.com/search',
+                'https://drive.google.com/drive/folders']:
+        assert build_features(url)['brand_impostor'] == 0, url
+        assert build_features(url)['brand_exact_domain'] == 1, url
+
+
 def test_brand_written_in_the_path_is_flagged():
     assert build_features('http://evil-site.tk/paypal/login')['brand_in_path_words'] == 1
     assert build_features('https://www.paypal.com/login')['brand_in_path_words'] == 0
