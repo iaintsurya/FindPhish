@@ -12,16 +12,16 @@ app for people who do not want to use a terminal.
 $ python findphish.py http://paypal-security.com/verify/login
 
   URL        http://paypal-security.com/verify/login
-  Risk       [######################........] 74.9%
-  Verdict    SUSPICIOUS - something about this link looks off, be careful
+  Risk       [############################...] 89.2%
+  Verdict    PHISHING - very likely a phishing link, do not open it
   Live list  not on any live phishing list
 
   Why this verdict:
-    path_depth                 = 2          -6.404  (towards safe)
-    uses_https                 = 0          +5.170  (towards phishing)
-    brand_impostor             = 1          +1.823  (towards phishing)
-    host_entropy               = 3.8269     +1.226  (towards phishing)
-    path_length                = 13         -0.466  (towards safe)
+    uses_https                 = 0          +4.308  (towards phishing)
+    brand_impostor             = 1          +1.074  (towards phishing)
+    hyphen_count_in_host       = 1          +0.754  (towards phishing)
+    subdomain_entropy          = 0.0        -0.665  (towards safe)
+    left_label_word_ratio      = 1.0        -0.639  (towards safe)
 ```
 
 ---
@@ -219,7 +219,7 @@ FindPhish/
 │   ├── evaluate.py           calculates every number in this README
 │   ├── live_check.py         checks a domain against the live lists
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
-├── tests/                    25 tests
+├── tests/                    26 tests
 ├── data/                     generated, not in git
 ├── model.pkl                 the trained model
 ├── evaluation.json           the results
@@ -232,7 +232,7 @@ FindPhish/
 python -m pytest tests -q
 ```
 
-25 tests covering the feature extraction, the model, and the command line
+26 tests covering the feature extraction, the model, and the command line
 tool end to end. They also run on every push through GitHub Actions.
 
 ---
