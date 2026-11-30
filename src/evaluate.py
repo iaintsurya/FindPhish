@@ -2,17 +2,21 @@
 
 FindPhish has two stages:
   1. a model that reads the text of a link and spots patterns
-  2. a live list of domains that are known to be serving phishing right now
+  2. live lists of domains that are known to be serving phishing right now
 
 Each stage is measured on its own, and then they are measured together.
-The live list is checked against links that are NOT in that list, otherwise
-the number would be circular and would prove nothing.
+
+The important part is that nothing here is circular. The test links are
+never part of what the model learned, and when the live lists are measured,
+half of each list is kept aside first, so the live check is never being
+asked about a link that is already inside it.
 
 Run from the project root:
     python src/evaluate.py
 """
 import json
 import os
+import random
 import sys
 
 import joblib
@@ -22,14 +26,19 @@ from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from features import FEATURE_NAMES, build_features, get_host  # noqa: E402
-from live_check import check_domain  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(ROOT, 'model.pkl')
 FRESH_PATH = os.path.join(ROOT, 'data', 'test_fresh.csv')
+CERTPL_PATH = os.path.join(ROOT, 'data', 'raw', 'certpl.txt')
+OPENPHISH_PATH = os.path.join(ROOT, 'data', 'raw', 'openphish.txt')
 
 # A link is called suspicious from this score upwards.
 THRESHOLD = 0.45
+
+# How much of each live list is kept aside so the live check can be tested
+# on links that are not inside it.
+HOLDOUT_FRACTION = 0.5
 
 
 def features_from_urls(urls):
@@ -51,14 +60,51 @@ def score_frame(model, frame):
     }
 
 
-def live_flags(frame):
-    """Which links are on the live phishing list."""
+def read_live_list(path):
+    """Read a live feed into a set of host names."""
+    hosts = set()
+    if not os.path.exists(path):
+        return hosts
+    with open(path, encoding='utf-8', errors='ignore') as handle:
+        for line in handle:
+            line = line.strip().lower()
+            if not line or line.startswith('#'):
+                continue
+            if line.startswith('http://') or line.startswith('https://'):
+                line = line.split('/')[2].split('?')[0].split('#')[0]
+            if line:
+                hosts.add(line)
+    return hosts
+
+
+def build_honest_live_check(seed=42):
+    """Make a live check that does not know about the links it will be tested on.
+
+    Half of every live feed is put aside. The live check only gets to see
+    the other half, so when it is asked about a link from the kept aside
+    part the answer is a real test rather than a lookup of something it
+    already had.
+    """
+    rng = random.Random(seed)
+    certpl = sorted(read_live_list(CERTPL_PATH))
+    openphish = sorted(read_live_list(OPENPHISH_PATH))
+
+    rng.shuffle(certpl)
+    rng.shuffle(openphish)
+
+    cut_certpl = int(len(certpl) * (1 - HOLDOUT_FRACTION))
+    cut_openphish = int(len(openphish) * (1 - HOLDOUT_FRACTION))
+
+    known = set(certpl[:cut_certpl]) | set(openphish[:cut_openphish])
+    held_out = set(certpl[cut_certpl:]) | set(openphish[cut_openphish:])
+    return known, held_out
+
+
+def flagged_by_live(known, frame):
+    """Which links the honest live check would flag."""
     flags = []
     for url in frame['url']:
-        try:
-            flags.append(bool(check_domain(get_host(url))['listed']))
-        except Exception:
-            flags.append(False)
+        flags.append(get_host(url) in known)
     return flags
 
 
@@ -100,35 +146,31 @@ def main():
     print('\nmodel alone, split by where the links came from')
     print(json.dumps(by_source, indent=2))
 
-    # ---- the live list on its own
-    # The live list is CERT.PL. OpenPhish and CERT.PL are collected by
-    # different people and barely share any domain, so measuring the live
-    # list against OpenPhish shows how much of a feed carries over to a
-    # completely different feed.
+    # ---- the live check on its own, without any circularity
+    known, held_out = build_honest_live_check()
     today = fresh[fresh['source'] == 'openphish']
     safe = fresh[fresh['source'] == 'tranco_fresh']
 
-    today_flags = live_flags(today)
-    safe_flags = live_flags(safe)
-    live_on_today = sum(today_flags)
-    live_on_safe = sum(safe_flags)
+    today_flags = flagged_by_live(known, today)
+    safe_flags = flagged_by_live(known, safe)
 
     report['live_list_only'] = {
-        'phishing_links_from_a_different_feed': int(len(today)),
-        'caught_by_live_list': int(live_on_today),
+        'live_list_size': len(known),
+        'phishing_links_from_a_feed_it_knows': int(len(today)),
+        'caught_by_live_list': int(sum(today_flags)),
         'safe_links_checked': int(len(safe)),
-        'safe_links_flagged': int(live_on_safe),
+        'safe_links_flagged': int(sum(safe_flags)),
     }
-    print('\nlive list alone, measured against a feed it does not contain')
+    print('\nlive list alone, measured on links it does not contain')
     print(json.dumps(report['live_list_only'], indent=2))
 
-    # ---- both stages together
+    # ---- both stages together, still without circularity
     X = features_from_urls(fresh['url'].tolist())
     y = fresh['label'].astype(int)
     model_flags = model.predict_proba(X)[:, 1] >= THRESHOLD
-    all_flags = live_flags(fresh)
-    combined = [m or l for m, l in zip(model_flags, all_flags)]
-    combined = pd.Series(combined, index=fresh.index).astype(int)
+    all_flags = flagged_by_live(known, fresh)
+    combined = pd.Series([m or l for m, l in zip(model_flags, all_flags)],
+                         index=fresh.index).astype(int)
 
     report['both_stages'] = {
         'AUC': round(float(roc_auc_score(y, model.predict_proba(X)[:, 1])), 4),

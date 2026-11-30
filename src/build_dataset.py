@@ -136,6 +136,18 @@ def load_crawl_legit():
         return [(line.strip(), 'commoncrawl') for line in f if line.strip().startswith('http')]
 
 
+SHARED_PLATFORMS = ('pages.dev', 'vercel.app', 'blogspot.com', 'netlify.app',
+                     'workers.dev', 'web.app', 'firebaseapp.com', 'weebly.com',
+                     'github.io', 'herokuapp.com', 'wixsite.com', 'square.site',
+                     'glitch.me', 'azurewebsites.net', '000webhostapp.com',
+                     'app.dev', 's3.amazonaws.com', 'cloudfront.net')
+
+
+def on_shared_platform(url):
+    host = url.split('/')[2].lower() if url.count('/') > 2 else ''
+    return any(host.endswith(platform) for platform in SHARED_PLATFORMS)
+
+
 def add_path_and_query(url, rng):
     """Give a URL a realistic path and query string.
 
@@ -150,10 +162,18 @@ def add_path_and_query(url, rng):
 
 
 def build_legit(domains, rng):
+    """Turn domains into full links, with paths and query strings.
+
+    The phishing blocklists give bare domains, so the safe links get the
+    same treatment. Without it the model learns that a missing path means
+    phishing, which makes the reported score meaningless.
+    """
     rows = []
     for domain in domains:
         scheme = rng.choice(['https', 'https', 'https', 'http'])
-        rows.append((f'{scheme}://{domain}', 'tranco'))
+        path = rng.choice(COMMON_PATHS) if rng.random() < 0.7 else ''
+        query = rng.choice(COMMON_QUERIES) if rng.random() < 0.5 else ''
+        rows.append((f'{scheme}://{domain}{path}{query}', 'tranco'))
     return rows
 
 
@@ -199,6 +219,36 @@ def main(n_legit=9000, seed=42):
     phish_pool = [(add_path_and_query(url, rng), src) for url, src in army_urls]
     phish_pool += [(add_path_and_query(url, rng), src) for url, src in database]
     rng.shuffle(phish_pool)
+
+    # Modern campaigns hide on shared platforms such as pages.dev and
+    # vercel.app. Those are only a small share of the blocklists, so they get
+    # repeated a few times so the model learns to judge them on their own
+    # merits instead of treating shared hosting as proof of phishing.
+    shared = [item for item in phish_pool if on_shared_platform(item[0])]
+    if shared:
+        phish_pool = phish_pool + shared * 2
+        rng.shuffle(phish_pool)
+
+    # Modern campaigns hide on shared platforms such as pages.dev and
+    # vercel.app. Those are only a small share of the blocklists, so they get
+    # repeated a few times so the model learns to judge them on their own
+    # merits instead of treating shared hosting as proof of phishing.
+    def on_shared_hosting(url):
+        host = url.split('/')[2].lower() if url.count('/') > 2 else ''
+        return any(host.endswith(platform) for platform in
+                   ('pages.dev', 'vercel.app', 'blogspot.com', 'netlify.app',
+                    'workers.dev', 'web.app', 'firebaseapp.com', 'weebly.com',
+                    'github.io', 'herokuapp.com', 'wixsite.com', 'square.site',
+                    'glitch.me', 'azurewebsites.net', '000webhostapp.com',
+                    'app.dev', 's3.amazonaws.com', 'cloudfront.net'))
+
+    shared = [item for item in phish_pool if on_shared_hosting(item[0])]
+    if shared:
+        phish_pool = phish_pool + shared * 2
+        rng.shuffle(phish_pool)
+
+    # Keep the two classes the same size, so the model is not pushed towards
+    # one of them just by how many examples there are.
     n = min(len(legit_pool), len(phish_pool))
     legit_pool = legit_pool[:n]
     phish_pool = phish_pool[:n]
@@ -210,8 +260,17 @@ def main(n_legit=9000, seed=42):
     # honest sites hosted on pages.dev, vercel.app, weebly.com and similar
     # platforms. Without them the model treats shared hosting as proof of
     # phishing and misses most modern campaigns.
-    # The Common Crawl URLs are held back for the test set, so the reported
-    # score covers safe pages the model has never seen.
+    # Common Crawl gives real URLs from shared hosting platforms. Half of
+    # them go into training and half are held back for the test set, so the
+    # model sees honest pages on those platforms during learning and is
+    # still tested on pages it has never seen.
+    if crawl_legit:
+        half = len(crawl_legit) // 2
+        crawl_train = crawl_legit[:half]
+        crawl_shared = [item for item in crawl_train if on_shared_platform(item[0])]
+        if crawl_shared:
+            crawl_train = crawl_train + crawl_shared * 2
+        rows += [{'url': u, 'label': 0, 'source': s} for u, s in crawl_train]
 
     rng.shuffle(rows)
 
@@ -219,7 +278,8 @@ def main(n_legit=9000, seed=42):
     fresh_legit = build_legit(fresh_legit_domains, rng)
     fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'tranco_fresh'} for u, s in fresh_legit]
-    fresh_rows += [{'url': u, 'label': 0, 'source': 'commoncrawl_fresh'} for u, s in crawl_legit]
+    fresh_rows += [{'url': u, 'label': 0, 'source': 'commoncrawl_fresh'}
+                   for u, s in crawl_legit[len(crawl_legit) // 2:]]
     fresh_rows += [{'url': u, 'label': 1, 'source': s} for u, s in fresh_phish]
 
     # CERT.PL entries are the fairest test of all: they are mostly absent
@@ -243,6 +303,8 @@ def main(n_legit=9000, seed=42):
 
     print(f'\nwrote {TRAIN_OUT}')
     print(train_df.groupby(['label', 'source']).size().to_string())
+    print('\nclass balance:')
+    print(train_df['label'].value_counts().to_string())
     print(f'\nwrote {FRESH_OUT}')
     print(fresh_df.groupby(['label', 'source']).size().to_string())
 

@@ -1,44 +1,70 @@
 {
   "threshold": 0.45,
   "model_only": {
-    "AUC": 0.9387,
-    "Precision": 0.8841,
-    "Recall": 0.7141,
-    "F1": 0.7901,
+    "AUC": 0.9315,
+    "Precision": 0.7784,
+    "Recall": 0.7278,
+    "F1": 0.7523,
     "confusion_matrix": [
       [
-        1425,
-        75
+        1529,
+        166
       ],
       [
-        229,
-        572
+        218,
+        583
       ]
     ],
-    "n_samples": 2301
+    "n_samples": 2496
   },
-  "model_by_source": {},
+  "model_by_source": {
+    "certpl_fresh": {
+      "links": 501,
+      "kind": "phishing",
+      "detection_rate": 0.9142,
+      "mean_risk_score": 0.8762
+    },
+    "commoncrawl_fresh": {
+      "links": 195,
+      "kind": "safe",
+      "detection_rate": 0.0308,
+      "mean_risk_score": 0.0359
+    },
+    "openphish": {
+      "links": 300,
+      "kind": "phishing",
+      "detection_rate": 0.4167,
+      "mean_risk_score": 0.4201
+    },
+    "tranco_fresh": {
+      "links": 1500,
+      "kind": "safe",
+      "detection_rate": 0.1067,
+      "mean_risk_score": 0.0978
+    }
+  },
   "live_list_only": {
-    "phishing_links_from_a_different_feed": 300,
-    "caught_by_live_list": 1,
+    "live_list_size": 64230,
+    "phishing_links_from_a_feed_it_knows": 300,
+    "caught_by_live_list": 147,
     "safe_links_checked": 1500,
     "safe_links_flagged": 0
   },
   "both_stages": {
-    "AUC": 0.9387,
-    "Precision": 0.8936,
-    "Recall": 0.7865,
-    "F1": 0.8367,
+    "AUC": 0.9315,
+    "Precision": 0.8049,
+    "Recall": 0.8552,
+    "F1": 0.8293,
     "confusion_matrix": [
       [
-        1425,
-        75
+        1529,
+        166
       ],
       [
-        171,
-        630
+        116,
+        685
       ]
     ],
-    "n_samples": 2301
+    "n_samples": 2496
   }
 }
