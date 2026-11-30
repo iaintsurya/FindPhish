@@ -20,7 +20,15 @@ from features import get_host, registrable_domain  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
 LIST_PATH = os.path.join(RAW, 'certpl.txt')
-SOURCE = 'https://hole.cert.pl/domains/domains.txt'
+OPENPHISH_PATH = os.path.join(RAW, 'openphish.txt')
+
+# Two independent feeds. CERT.PL lists domains that are serving phishing now,
+# and OpenPhish lists the exact addresses that are live. They barely share
+# any domain, which is exactly why both are useful.
+SOURCES = [
+    ('certpl', 'https://hole.cert.pl/domains/domains.txt', LIST_PATH),
+    ('openphish', 'https://openphish.com/feed.txt', OPENPHISH_PATH),
+]
 
 # How long a cached list is trusted before it is refreshed, in seconds.
 MAX_AGE = 6 * 60 * 60
@@ -28,26 +36,32 @@ MAX_AGE = 6 * 60 * 60
 _known = None
 
 
-def list_is_fresh():
-    if not os.path.exists(LIST_PATH):
+def list_is_fresh(path=None):
+    path = path or LIST_PATH
+    if not os.path.exists(path):
         return False
-    age = os.path.getmtime(LIST_PATH)
+    age = os.path.getmtime(path)
     import time
     return (time.time() - age) < MAX_AGE
 
 
 def download_list(force=False):
-    """Download the CERT.PL phishing domain list and cache it locally."""
+    """Download the phishing domain lists and cache them locally."""
     import requests
 
-    if list_is_fresh() and not force:
-        return LIST_PATH
     os.makedirs(RAW, exist_ok=True)
     headers = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
-    response = requests.get(SOURCE, headers=headers, timeout=120)
-    response.raise_for_status()
-    with open(LIST_PATH, 'wb') as handle:
-        handle.write(response.content)
+    for name, url, path in SOURCES:
+        if not force and list_is_fresh(path):
+            continue
+        try:
+            response = requests.get(url, headers=headers, timeout=180)
+            response.raise_for_status()
+            with open(path, 'wb') as handle:
+                handle.write(response.content)
+        except Exception:
+            # offline, or the site is down: keep using the cached copy
+            continue
     return LIST_PATH
 
 
@@ -66,11 +80,18 @@ def load_known_domains(refresh=False):
                 return set()
 
     domains = set()
-    if os.path.exists(LIST_PATH):
-        with open(LIST_PATH, encoding='utf-8', errors='ignore') as handle:
+    for name, url, path in SOURCES:
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8', errors='ignore') as handle:
             for line in handle:
                 line = line.strip().lower()
-                if line and not line.startswith('#'):
+                if not line or line.startswith('#'):
+                    continue
+                if line.startswith('http://') or line.startswith('https://'):
+                    # a full address, take the host out of it
+                    line = line.split('/')[2].split('?')[0].split('#')[0]
+                if line:
                     domains.add(line)
     _known = domains
     return domains
@@ -95,9 +116,10 @@ def check_domain(domain, refresh=False):
 
     for candidate in checked:
         if candidate in known:
-            return {'listed': True, 'reason': f'{candidate} is on the CERT.PL phishing list',
+            return {'listed': True,
+                    'reason': f'{candidate} is on a live phishing list',
                     'checked': checked, 'list_size': len(known)}
-    return {'listed': False, 'reason': 'not on the CERT.PL phishing list',
+    return {'listed': False, 'reason': 'not on any live phishing list',
             'checked': checked, 'list_size': len(known)}
 
 

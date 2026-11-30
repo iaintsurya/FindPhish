@@ -7,6 +7,7 @@ The same module is used by the trainer, the command line tool and the web app,
 so the features can never drift apart between training and prediction.
 """
 import math
+import os
 import re
 from collections import Counter
 
@@ -87,6 +88,10 @@ FEATURE_NAMES = [
     'is_shared_hosting',
     'shared_hosting_subdomain_count',
     'subdomain_entropy',
+    'left_label_word_ratio',
+    'left_label_digit_ratio',
+    'left_label_has_date',
+    'left_label_segment_count',
     'qr_source_code',
     'qr_source_printed',
     'qr_source_social',
@@ -99,6 +104,53 @@ SUSPICIOUS_EXTENSIONS = ('.exe', '.apk', '.scr', '.zip', '.msi', '.bat', '.ps1',
 
 def _safe_div(a, b):
     return a / b if b else 0.0
+
+
+# A list of ordinary English words. It is used to tell a name that a person
+# chose ("my-portfolio") from one that a machine made ("x7q2k9z"), which is
+# a strong hint on its own.
+_WORD_LIST_PATHS = ('/usr/share/dict/words', '/usr/share/dict/american-english',
+                    '/usr/share/dict/british-english')
+_words = None
+
+
+def english_words():
+    """Load an English word list once, if the machine has one."""
+    global _words
+    if _words is not None:
+        return _words
+    words = set()
+    for path in _WORD_LIST_PATHS:
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding='utf-8', errors='ignore') as handle:
+                for line in handle:
+                    word = line.strip().lower()
+                    if word and word.isalpha():
+                        words.add(word)
+        except OSError:
+            continue
+        if words:
+            break
+    _words = words
+    return words
+
+
+def word_ratio(label):
+    """How much of a label is made of real words, between 0 and 1.
+
+    "my-portfolio" gives 1.0 because both parts are words, while
+    "x7q2k9z" gives 0.0 because nothing in it is a word.
+    """
+    parts = [p for p in re.split(r'[^a-z]+', (label or '').lower()) if p]
+    if not parts:
+        return 0.0
+    words = english_words()
+    if not words:
+        return 0.5  # no word list available, so do not judge
+    known = sum(1 for part in parts if part in words)
+    return known / len(parts)
 
 
 def get_host(url):
@@ -244,6 +296,15 @@ def build_features(url, qr_source='none'):
     shared_sub_count = len(sub_labels) if shared_hosting else 0
     subdomain_entropy = round(shannon_entropy(''.join(sub_labels)), 4)
 
+    # The label right in front of the domain (for example sp5ct12 in
+    # sp5ct12-shop.pages.dev) is often the name of a project. Honest
+    # projects get readable names, automated ones get strings like
+    # x7q2k9z, and campaigns often drop a date in there.
+    left_label = host_labels[0] if host_labels else ''
+    left_segments = [p for p in re.split(r'[^a-z0-9]+', left_label.lower()) if p]
+    left_digits = sum(ch.isdigit() for ch in left_label)
+    date_pattern = re.compile(r'\d{1,2}[-.]\d{1,2}[-.]\d{2,4}')
+
     src = qr_source if qr_source in QR_SOURCES else 'none'
 
     features = {
@@ -279,6 +340,10 @@ def build_features(url, qr_source='none'):
         'is_shared_hosting': shared_hosting,
         'shared_hosting_subdomain_count': shared_sub_count,
         'subdomain_entropy': subdomain_entropy,
+        'left_label_word_ratio': round(word_ratio(left_label), 4),
+        'left_label_digit_ratio': round(_safe_div(left_digits, len(left_label)), 4),
+        'left_label_has_date': 1 if date_pattern.search(left_label) else 0,
+        'left_label_segment_count': len(left_segments),
         'qr_source_code': 1 if src == 'qr_code' else 0,
         'qr_source_printed': 1 if src == 'printed' else 0,
         'qr_source_social': 1 if src == 'social_media' else 0,

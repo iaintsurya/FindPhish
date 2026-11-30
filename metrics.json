@@ -1,22 +1,22 @@
 {
   "validation": {
-    "AUC": 0.9917,
-    "Precision": 0.9632,
-    "Recall": 0.93,
-    "F1": 0.9463,
+    "AUC": 0.9807,
+    "Precision": 0.8992,
+    "Recall": 0.9317,
+    "F1": 0.9151,
     "confusion_matrix": [
       [
-        1736,
-        64
+        1651,
+        188
       ],
       [
-        126,
-        1674
+        123,
+        1677
       ]
     ],
-    "n_samples": 3600
+    "n_samples": 3639
   },
-  "n_train": 14400,
+  "n_train": 14555,
   "features": [
     "url_length",
     "host_length",
@@ -50,6 +50,10 @@
     "is_shared_hosting",
     "shared_hosting_subdomain_count",
     "subdomain_entropy",
+    "left_label_word_ratio",
+    "left_label_digit_ratio",
+    "left_label_has_date",
+    "left_label_segment_count",
     "qr_source_code",
     "qr_source_printed",
     "qr_source_social",
@@ -57,62 +61,62 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.9387,
-    "Precision": 0.8968,
-    "Recall": 0.7054,
-    "F1": 0.7897,
+    "AUC": 0.9315,
+    "Precision": 0.7882,
+    "Recall": 0.7154,
+    "F1": 0.75,
     "confusion_matrix": [
       [
-        1435,
-        65
+        1541,
+        154
       ],
       [
-        236,
-        565
+        228,
+        573
       ]
     ],
-    "n_samples": 2301
+    "n_samples": 2496
   },
   "top_features": [
     {
       "feature": "host_entropy",
-      "importance": 4246
+      "importance": 2941
     },
     {
       "feature": "url_length",
-      "importance": 1758
-    },
-    {
-      "feature": "digit_ratio_in_host",
-      "importance": 1359
-    },
-    {
-      "feature": "tld_length",
-      "importance": 1189
+      "importance": 1792
     },
     {
       "feature": "host_length",
-      "importance": 1097
+      "importance": 1649
+    },
+    {
+      "feature": "path_length",
+      "importance": 1052
+    },
+    {
+      "feature": "tld_length",
+      "importance": 878
+    },
+    {
+      "feature": "digit_ratio_in_host",
+      "importance": 651
+    },
+    {
+      "feature": "left_label_word_ratio",
+      "importance": 472
+    },
+    {
+      "feature": "left_label_digit_ratio",
+      "importance": 448
+    },
+    {
+      "feature": "query_length",
+      "importance": 437
     },
     {
       "feature": "subdomain_entropy",
-      "importance": 647
-    },
-    {
-      "feature": "hyphen_count_in_host",
-      "importance": 519
-    },
-    {
-      "feature": "num_subdomains",
-      "importance": 318
-    },
-    {
-      "feature": "tld_is_suspicious",
-      "importance": 215
-    },
-    {
-      "feature": "uses_https",
-      "importance": 172
+      "importance": 404
     }
   ]
 }
