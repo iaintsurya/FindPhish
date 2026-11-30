@@ -1,0 +1,144 @@
+"""Collect real legitimate URLs from the Common Crawl index.
+
+Why this exists
+---------------
+Phishing blocklists are full of pages hosted on shared platforms
+(pages.dev, vercel.app, firebaseapp.com, weebly.com ...). If the legitimate
+side of the dataset only contains top-1M domains, the model learns the
+shortcut "shared hosting means phishing" and then misses modern campaigns
+that hide on exactly those platforms.
+
+The Common Crawl index gives us genuine URLs, with real paths and query
+strings, from both popular sites and shared hosting platforms. That fixes the
+blind spot and makes the reported score honest.
+
+Usage:
+    python src/fetch_legit_urls.py            # default set of sources
+    python src/fetch_legit_urls.py --domains 50
+"""
+import argparse
+import json
+import os
+import random
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+INDEX = 'https://index.commoncrawl.org/CC-MAIN-2026-47-index'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'data', 'raw', 'legit_commoncrawl.txt')
+
+HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
+
+# Platforms where both honest sites and phishing pages live.
+SHARED_HOSTING = [
+    'vercel.app', 'pages.dev', 'blogspot.com', 'netlify.app', 'workers.dev',
+    'web.app', 'firebaseapp.com', 'weebly.com', 'github.io', 'herokuapp.com',
+    'wixsite.com', 'square.site', 'glitch.me', 'azurewebsites.net',
+]
+
+# Well known sites, so the legitimate set contains ordinary paths too.
+POPULAR = [
+    'wikipedia.org', 'github.com', 'amazon.com', 'youtube.com', 'facebook.com',
+    'twitter.com', 'instagram.com', 'linkedin.com', 'reddit.com', 'netflix.com',
+    'stackoverflow.com', 'medium.com', 'nytimes.com', 'bbc.com', 'cnn.com',
+    'wordpress.com', 'blogger.com', 'tumblr.com', 'pinterest.com', 'tiktok.com',
+    'google.com', 'bing.com', 'yahoo.com', 'microsoft.com', 'apple.com',
+    'paypal.com', 'spotify.com', 'adobe.com', 'cloudflare.com', 'mozilla.org',
+    'python.org', 'npmjs.com', 'docker.com', 'kubernetes.io', 'tensorflow.org',
+    'pytorch.org', 'openai.com', 'arxiv.org', 'mit.edu', 'stanford.edu',
+    'coursera.org', 'udemy.com', 'khanacademy.org', 'edx.org', 'github.io',
+]
+
+_print_lock = threading.Lock()
+
+
+def query_index(domain, limit=40, retries=3):
+    """Ask the Common Crawl index for URLs under a domain."""
+    params = urllib.parse.urlencode({
+        'url': domain,
+        'matchType': 'domain',
+        'output': 'json',
+        'limit': limit,
+        'collapse': 'urlkey',
+    })
+    url = f'{INDEX}?{params}'
+    for attempt in range(retries):
+        try:
+            request = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(request, timeout=90) as response:
+                payload = response.read().decode('utf-8', 'ignore')
+            rows = []
+            for line in payload.splitlines():
+                line = line.strip()
+                if line.startswith('{'):
+                    try:
+                        rows.append(json.loads(line))
+                    except json.JSONDecodeError:
+                        continue
+            return rows
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError):
+            if attempt == retries - 1:
+                return []
+    return []
+
+
+def collect(domain, limit, shared):
+    rows = query_index(domain, limit=limit)
+    urls = []
+    for row in rows:
+        url = row.get('url', '')
+        if not url.startswith('http'):
+            continue
+        if row.get('status') and row['status'] not in ('200', '301', '302'):
+            continue
+        if 'robots.txt' in url or 'sitemap' in url:
+            continue
+        if any(url.lower().endswith(ext) for ext in
+               ('.png', '.jpg', '.jpeg', '.gif', '.svg', '.css', '.js', '.zip', '.pdf')):
+            continue
+        urls.append(url)
+    with _print_lock:
+        print(f'  {domain:26s} {len(urls):4d} urls')
+    return urls
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--limit', type=int, default=40,
+                        help='how many URLs to pull per domain')
+    parser.add_argument('--domains', type=int, default=40,
+                        help='how many popular domains to sample')
+    args = parser.parse_args()
+
+    random.seed(7)
+    popular = POPULAR[:]
+    random.shuffle(popular)
+    popular = popular[:args.domains]
+    targets = [(d, 60, False) for d in popular] + [(d, 250, True) for d in SHARED_HOSTING]
+
+    print('pulling legitimate URLs from the Common Crawl index')
+    results = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(collect, d, lim, sh) for d, lim, sh in targets]
+        for future in futures:
+            results.extend(future.result())
+
+    # de-duplicate, keep order
+    seen = set()
+    unique = []
+    for url in results:
+        if url not in seen:
+            seen.add(url)
+            unique.append(url)
+
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, 'w', encoding='utf-8') as handle:
+        handle.write('\n'.join(unique))
+    print(f'\nwrote {len(unique)} legitimate URLs to {OUT}')
+
+
+if __name__ == '__main__':
+    main()
