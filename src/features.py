@@ -202,13 +202,21 @@ def _safe_div(a, b):
 # A list of ordinary English words. It is used to tell a name that a person
 # chose ("my-portfolio") from one that a machine made ("x7q2k9z"), which is
 # a strong hint on its own.
-_WORD_LIST_PATHS = ('/usr/share/dict/words', '/usr/share/dict/american-english',
-                    '/usr/share/dict/british-english')
+#
+# The list that ships with the project is used first, so the feature works
+# the same way on every machine. The system dictionary is only a backup.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_WORD_LIST_PATHS = (
+    os.path.join(_ROOT, 'data', 'wordlist.txt'),
+    '/usr/share/dict/words',
+    '/usr/share/dict/american-english',
+    '/usr/share/dict/british-english',
+)
 _words = None
 
 
 def english_words():
-    """Load an English word list once, if the machine has one."""
+    """Load an English word list once."""
     global _words
     if _words is not None:
         return _words

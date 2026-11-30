@@ -61,7 +61,7 @@ features are obvious, some are less so:
 |---|---|
 | `brand_impostor` | A brand name that the domain does not actually own, like `paypal-security.com` or `facebooklogin19.blogspot.com` |
 | `brand_in_path_words` | A brand written in the path of somebody else's domain, like `evil-site.tk/paypal/login` |
-| `left_label_word_ratio` | Whether the project name in front of the domain is made of real words. Honest projects are named by people (`my-portfolio`), automated ones by machines (`x7q2k9z`) |
+| `left_label_word_ratio` | Whether the project name in front of the domain is made of real words. Honest projects are named by people (`my-portfolio`), automated ones by machines (`x7q2k9z`). The word list ships with the project so it works the same everywhere |
 | `left_label_has_date` | A date dropped into a project name, which is a common campaign marker |
 | `host_entropy` | How random the letters in the host are. Real brand domains are not random |
 | `is_shared_hosting` | Whether the page sits on a platform like `pages.dev` or `vercel.app`. This one cuts both ways, and the dataset below is built to teach that |
@@ -220,7 +220,8 @@ FindPhish/
 │   ├── live_check.py         checks a domain against the live lists
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
 ├── tests/                    28 tests
-├── data/                     generated, not in git
+├── data/
+│   ├── wordlist.txt          English words, used to spot machine made names
 │   ├── raw/                  downloaded feeds, not in git
 ├── model.pkl                 the trained model
 ├── metrics.json              scores from the training run
