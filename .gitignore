@@ -23,3 +23,6 @@ data/test_fresh.csv
 .idea/
 .vscode/
 *.log
+
+# Output of a local scan
+last_scan_explanation.png
