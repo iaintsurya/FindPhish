@@ -1,17 +1,17 @@
 {
   "validation": {
-    "AUC": 0.9801,
-    "Precision": 0.8996,
-    "Recall": 0.9206,
-    "F1": 0.9099,
+    "AUC": 0.9804,
+    "Precision": 0.8995,
+    "Recall": 0.925,
+    "F1": 0.9121,
     "confusion_matrix": [
       [
-        1654,
-        185
+        1653,
+        186
       ],
       [
-        143,
-        1657
+        135,
+        1665
       ]
     ],
     "n_samples": 3639
@@ -61,18 +61,18 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.9323,
-    "Precision": 0.7952,
-    "Recall": 0.7079,
-    "F1": 0.749,
+    "AUC": 0.9318,
+    "Precision": 0.7944,
+    "Recall": 0.7141,
+    "F1": 0.7521,
     "confusion_matrix": [
       [
-        1549,
-        146
+        1547,
+        148
       ],
       [
-        234,
-        567
+        229,
+        572
       ]
     ],
     "n_samples": 2496
@@ -80,43 +80,43 @@
   "top_features": [
     {
       "feature": "host_entropy",
-      "importance": 2853
+      "importance": 2975
     },
     {
       "feature": "url_length",
-      "importance": 1949
+      "importance": 1888
     },
     {
       "feature": "host_length",
-      "importance": 1631
+      "importance": 1561
     },
     {
       "feature": "path_length",
-      "importance": 1143
+      "importance": 1101
     },
     {
       "feature": "tld_length",
-      "importance": 859
+      "importance": 870
     },
     {
       "feature": "digit_ratio_in_host",
-      "importance": 608
-    },
-    {
-      "feature": "query_length",
-      "importance": 476
+      "importance": 625
     },
     {
       "feature": "subdomain_entropy",
-      "importance": 456
+      "importance": 492
     },
     {
       "feature": "left_label_digit_ratio",
-      "importance": 439
+      "importance": 450
+    },
+    {
+      "feature": "query_length",
+      "importance": 445
     },
     {
       "feature": "left_label_word_ratio",
-      "importance": 319
+      "importance": 304
     }
   ]
 }

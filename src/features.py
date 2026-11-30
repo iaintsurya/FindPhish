@@ -33,11 +33,104 @@ SUSPICIOUS_KEYWORDS = (
 
 # Brands that get impersonated; the real brand must appear in the registrable
 # domain, not just in a subdomain or the path.
+# The real domains of the brands that get impersonated. A link to
+# microsoftonline.com is fine, a link to microsoftonline-secure.xyz is not.
+# Matching against this list is much safer than looking for the brand name
+# inside the domain, because microsoftonline.com starts with "microsoft".
+BRAND_DOMAINS = {
+    'google': {'google.com', 'google.co.in', 'google.co.uk', 'youtube.com',
+               'gmail.com', 'drive.google.com', 'googleusercontent.com'},
+    'microsoft': {'microsoft.com', 'microsoftonline.com', 'live.com',
+                  'office.com', 'office365.com', 'outlook.com', 'hotmail.com',
+                  'sharepoint.com', 'azure.com'},
+    'apple': {'apple.com', 'icloud.com', 'itunes.com'},
+    'amazon': {'amazon.com', 'amazon.in', 'amazon.co.uk', 'aws.amazon.com',
+               'amazonpay.com'},
+    'facebook': {'facebook.com', 'fb.com', 'messenger.com', 'meta.com'},
+    'instagram': {'instagram.com', 'cdninstagram.com'},
+    'whatsapp': {'whatsapp.com', 'wa.me'},
+    'paypal': {'paypal.com', 'paypal.me', 'paypalobjects.com'},
+    'netflix': {'netflix.com', 'nflxext.com'},
+    'linkedin': {'linkedin.com', 'licdn.com'},
+    'telegram': {'telegram.org', 'telegram.me', 't.me'},
+    'twitter': {'twitter.com', 'x.com', 't.co'},
+    'youtube': {'youtube.com', 'youtu.be'},
+    'spotify': {'spotify.com', 'scdn.co'},
+    'binance': {'binance.com', 'binance.us'},
+    'coinbase': {'coinbase.com', 'wallet.coinbase.com'},
+    'metamask': {'metamask.io', 'metamask.com'},
+    'chase': {'chase.com', 'jpmorganchase.com'},
+    'wellsfargo': {'wellsfargo.com'},
+    'hsbc': {'hsbc.com', 'hsbc.co.uk'},
+    'sbi': {'sbi.co.in', 'onlinesbi.sbi'},
+    'flipkart': {'flipkart.com'},
+    'zomato': {'zomato.com'},
+    'docusign': {'docusign.com', 'docusign.net'},
+    'dropbox': {'dropbox.com', 'dropboxusercontent.com'},
+    'icloud': {'icloud.com', 'apple.com'},
+    'drive': {'drive.google.com', 'google.com'},
+    'outlook': {'outlook.com', 'microsoft.com', 'microsoftonline.com'},
+    'office365': {'office.com', 'office365.com', 'microsoft.com'},
+    'microsoftonline': {'microsoftonline.com', 'microsoft.com'},
+    'yahoo': {'yahoo.com', 'yahoo.co.in'},
+    'protonmail': {'protonmail.com', 'proton.me'},
+    'mega': {'mega.nz', 'mega.io'},
+    'wechat': {'wechat.com', 'weixin.qq.com'},
+    'alipay': {'alipay.com'},
+    'ebay': {'ebay.com', 'ebay.co.uk'},
+    'walmart': {'walmart.com'},
+    'target': {'target.com'},
+    'bestbuy': {'bestbuy.com'},
+    'costco': {'costco.com'},
+    'steam': {'steampowered.com', 'steamcommunity.com'},
+    'epic': {'epicgames.com'},
+    'roblox': {'roblox.com'},
+    'discord': {'discord.com', 'discord.gg'},
+    'reddit': {'reddit.com'},
+    'snapchat': {'snapchat.com'},
+    'pinterest': {'pinterest.com'},
+    'tiktok': {'tiktok.com'},
+    'adobe': {'adobe.com', 'acrobat.adobe.com'},
+    'dhl': {'dhl.com'},
+    'fedex': {'fedex.com'},
+    'ups': {'ups.com'},
+    'usps': {'usps.com', 'usps.gov'},
+    'royalmail': {'royalmail.com'},
+    'netbank': {'netbank.com'},
+    'hdfc': {'hdfcbank.com', 'hdfc.net'},
+    'icici': {'icicibank.com'},
+    'axisbank': {'axisbank.com'},
+    'kotak': {'kotak.com', 'kotak.in'},
+    'indusind': {'indusind.com'},
+    'pnb': {'pnbindia.in', 'pnb.co.in'},
+    'airtel': {'airtel.in', 'airtel.com'},
+    'jio': {'jio.com', 'myjio.com'},
+    'vodafone': {'vodafone.in', 'vodafone.com'},
+    'railway': {'irctc.co.in', 'indianrail.gov.in'},
+    'irctc': {'irctc.co.in'},
+    'nta': {'nta.gov.in'},
+    'income': {'incometax.gov.in', 'incometax.nic.in'},
+    'wallet': {'metamask.io', 'trustwallet.com'},
+    'ledger': {'ledger.com'},
+    'trezor': {'trezor.io'},
+    'crypto': {'coinbase.com', 'binance.com'},
+}
+
+# Brand names that are looked for inside a link.
 POPULAR_BRANDS = (
     'google', 'facebook', 'instagram', 'whatsapp', 'amazon', 'paypal',
     'netflix', 'microsoft', 'apple', 'linkedin', 'telegram', 'twitter',
     'youtube', 'spotify', 'binance', 'coinbase', 'metamask', 'chase',
     'wellsfargo', 'hsbc', 'sbi', 'flipkart', 'amazon.in', 'zomato',
+    # the names that show up most often in fake sign in pages
+    'docusign', 'dropbox', 'icloud', 'drive', 'outlook', 'office365',
+    'microsoftonline', 'googleusercontent', 'yahoo', 'protonmail', 'mega',
+    'wechat', 'alipay', 'ebay', 'walmart', 'target', 'bestbuy', 'costco',
+    'steam', 'epic', 'roblox', 'discord', 'reddit', 'snapchat', 'pinterest',
+    'tiktok', 'adobe', 'dhl', 'fedex', 'ups', 'usps', 'royalmail',
+    'netbank', 'hdfc', 'icici', 'axisbank', 'kotak', 'indusind', 'pnb',
+    'airtel', 'jio', 'vodafone', 'railway', 'irctc', 'nta', 'income',
+    'wallet', 'ledger', 'trezor', 'crypto', 'coinbase', 'binance',
 )
 
 # Hosting platforms where both honest sites and phishing pages live. The
@@ -256,7 +349,6 @@ def build_features(url, qr_source='none'):
     # being that company: paypal-security.com, facebooklogin19.blogspot.com.
     # The only trustworthy case is when the domain itself is the brand, so
     # "paypal.com" is fine while "paypal-security.com" is an impostor.
-    reg_stem = reg_domain.rsplit('.', 1)[0]
     host_labels = [label for label in host.split('.') if label]
     path_labels = [label for label in re.split(r'[^a-z0-9]+', path.lower()) if label]
 
@@ -267,12 +359,15 @@ def build_features(url, qr_source='none'):
                 return True
         return False
 
-    for brand in POPULAR_BRANDS:
-        if reg_stem == brand:
+    # A domain that the brand really owns.
+    for brand, domains in BRAND_DOMAINS.items():
+        if reg_domain in domains:
             brand_exact = 1
             break
+
+    # A domain that wears the brand name but is not one of the brand's own.
     for brand in POPULAR_BRANDS:
-        if reg_stem == brand:
+        if reg_domain in BRAND_DOMAINS.get(brand, set()):
             continue  # the brand really owns this domain
         if wears_brand(brand):
             brand_impostor = 1
@@ -282,7 +377,7 @@ def build_features(url, qr_source='none'):
     # domain belongs to somebody else is a very common lure.
     brand_in_path_words = 0
     for brand in POPULAR_BRANDS:
-        if brand in path_labels and reg_stem != brand:
+        if brand in path_labels and reg_domain not in BRAND_DOMAINS.get(brand, set()):
             brand_in_path_words = 1
             break
 

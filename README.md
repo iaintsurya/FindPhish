@@ -97,17 +97,17 @@ numbers below come from `evaluation.json`, written by `src/evaluate.py`.
 
 | | AUC | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Model only | 0.932 | 0.772 | 0.728 | 0.749 |
-| Both stages | 0.932 | **0.799** | **0.855** | **0.826** |
+| Model only | 0.932 | 0.777 | 0.732 | 0.754 |
+| Both stages | 0.932 | **0.803** | **0.855** | **0.828** |
 
 Broken down by where the links came from:
 
 | Source | Links | Kind | Detection rate |
 |---|---|---|---|
-| CERT.PL, held out | 501 | phishing | 91.4% |
+| CERT.PL, held out | 501 | phishing | 92.0% |
 | OpenPhish, live today | 300 | phishing | 41.7% |
 | Common Crawl, held out | 195 | safe | 3.6% flagged |
-| Tranco top-1M, held out | 1,500 | safe | 11.0% flagged |
+| Tranco top-1M, held out | 1,500 | safe | 10.7% flagged |
 
 The live list was measured with **half of every feed deliberately kept out of
 it** before the test, so it was never being asked about a link it already had
@@ -116,7 +116,7 @@ and would mean nothing.
 
 ### Being honest about the gap
 
-The 91% detection rate on CERT.PL and the 42% on OpenPhish are very different
+The 92% detection rate on CERT.PL and the 42% on OpenPhish are very different
 numbers, and the reason is worth stating plainly. CERT.PL domains are mostly
 randomly named, newly registered and bare, which is exactly the shape the
 model learned from the blocklists. OpenPhish carries the campaigns that are
@@ -219,7 +219,7 @@ FindPhish/
 │   ├── evaluate.py           calculates every number in this README
 │   ├── live_check.py         checks a domain against the live lists
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
-├── tests/                    26 tests
+├── tests/                    28 tests
 ├── data/                     generated, not in git
 ├── model.pkl                 the trained model
 ├── evaluation.json           the results
@@ -232,7 +232,7 @@ FindPhish/
 python -m pytest tests -q
 ```
 
-26 tests covering the feature extraction, the model, and the command line
+28 tests covering the feature extraction, the model, and the command line
 tool end to end. They also run on every push through GitHub Actions.
 
 ---
