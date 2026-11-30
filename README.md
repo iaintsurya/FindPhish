@@ -88,7 +88,7 @@ hit anyone's server on every call.
 
 The two stages cover different ground, which is the whole point. On the test
 set below, the model catches 73% of attacks and the live list catches 147 of
-today's 300 on its own. Together they reach 85.5% recall.
+today's 300 on its own. Together they reach 85.3% recall.
 
 ---
 
@@ -99,17 +99,17 @@ numbers below come from `evaluation.json`, written by `src/evaluate.py`.
 
 | | AUC | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Model only | 0.932 | 0.777 | 0.732 | 0.754 |
-| Both stages | 0.932 | **0.803** | **0.855** | **0.828** |
+| Model only | 0.934 | 0.773 | 0.725 | 0.748 |
+| Both stages | 0.934 | **0.800** | **0.853** | **0.825** |
 
 Broken down by where the links came from:
 
 | Source | Links | Kind | Detection rate |
 |---|---|---|---|
-| CERT.PL, held out | 501 | phishing | 92.0% |
-| OpenPhish, live today | 300 | phishing | 41.7% |
+| CERT.PL, held out | 501 | phishing | 91.2% |
+| OpenPhish, live today | 300 | phishing | 41.3% |
 | Common Crawl, held out | 195 | safe | 3.6% flagged |
-| Tranco top-1M, held out | 1,500 | safe | 10.7% flagged |
+| Tranco top-1M, held out | 1,500 | safe | 10.9% flagged |
 
 The live list was measured with **half of every feed deliberately kept out of
 it** before the test, so it was never being asked about a link it already had
@@ -118,7 +118,7 @@ and would mean nothing.
 
 ### Being honest about the gap
 
-The 92% detection rate on CERT.PL and the 42% on OpenPhish are very different
+The 91% detection rate on CERT.PL and the 41% on OpenPhish are very different
 numbers, and the reason is worth stating plainly. CERT.PL domains are mostly
 randomly named, newly registered and bare, which is exactly the shape the
 model learned from the blocklists. OpenPhish carries the campaigns that are
