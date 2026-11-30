@@ -37,6 +37,9 @@ SHARED_HOSTING = [
     'vercel.app', 'pages.dev', 'blogspot.com', 'netlify.app', 'workers.dev',
     'web.app', 'firebaseapp.com', 'weebly.com', 'github.io', 'herokuapp.com',
     'wixsite.com', 'square.site', 'glitch.me', 'azurewebsites.net',
+    '000webhostapp.com', 's3.amazonaws.com', 'cloudfront.net', 'app.dev',
+    'myshopify.com', 'wordpress.com', 'tumblr.com', 'sites.google.com',
+    'notion.site', 'carrd.co', 'bio.link', 'linktr.ee', 'beacons.ai',
 ]
 
 # Well known sites, so the legitimate set contains ordinary paths too.
@@ -50,6 +53,15 @@ POPULAR = [
     'python.org', 'npmjs.com', 'docker.com', 'kubernetes.io', 'tensorflow.org',
     'pytorch.org', 'openai.com', 'arxiv.org', 'mit.edu', 'stanford.edu',
     'coursera.org', 'udemy.com', 'khanacademy.org', 'edx.org', 'github.io',
+    'dev.to', 'hashnode.dev', 'substack.com', 'notion.site', 'figma.com',
+    'canva.com', 'discord.com', 'twitch.tv', 'steamcommunity.com', 'epicgames.com',
+    'chess.com', 'duolingo.com', 'quizlet.com', 'searx.be', 'startpage.com',
+    'duckduckgo.com', 'ecosia.org', 'brave.com', 'yandex.com', 'baidu.com',
+    'sciencedirect.com', 'jstor.org', 'springer.com', 'ieee.org', 'acm.org',
+    'w3schools.com', 'geeksforgeeks.org', 'leetcode.com', 'codechef.com',
+    'sportschau.com', 'espncricinfo.com', 'transfermarkt.com', 'olympics.com',
+    'nationalgeographic.com', 'smithsonianmag.com', 'ted.com', 'coursera.org',
+    'ikea.com', 'nike.com', 'zara.com', 'hm.com', 'uniqlo.com',
 ]
 
 _print_lock = threading.Lock()
@@ -107,9 +119,9 @@ def collect(domain, limit, shared):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--limit', type=int, default=40,
+    parser.add_argument('--limit', type=int, default=120,
                         help='how many URLs to pull per domain')
-    parser.add_argument('--domains', type=int, default=40,
+    parser.add_argument('--domains', type=int, default=80,
                         help='how many popular domains to sample')
     args = parser.parse_args()
 
@@ -117,11 +129,12 @@ def main():
     popular = POPULAR[:]
     random.shuffle(popular)
     popular = popular[:args.domains]
-    targets = [(d, 60, False) for d in popular] + [(d, 250, True) for d in SHARED_HOSTING]
+    targets = [(d, args.limit, False) for d in popular] + \
+              [(d, max(args.limit * 4, 400), True) for d in SHARED_HOSTING]
 
     print('pulling legitimate URLs from the Common Crawl index')
     results = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         futures = [pool.submit(collect, d, lim, sh) for d, lim, sh in targets]
         for future in futures:
             results.extend(future.result())

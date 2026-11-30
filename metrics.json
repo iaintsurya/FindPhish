@@ -1,0 +1,117 @@
+{
+  "validation": {
+    "AUC": 0.9976,
+    "Precision": 0.9755,
+    "Recall": 0.9717,
+    "F1": 0.9736,
+    "confusion_matrix": [
+      [
+        2144,
+        44
+      ],
+      [
+        51,
+        1749
+      ]
+    ],
+    "n_samples": 3988
+  },
+  "n_train": 15952,
+  "features": [
+    "url_length",
+    "host_length",
+    "path_length",
+    "query_length",
+    "num_subdomains",
+    "num_dots",
+    "tld_length",
+    "tld_is_suspicious",
+    "uses_https",
+    "host_is_ip",
+    "has_at_symbol",
+    "has_punycode",
+    "has_port",
+    "has_double_slash",
+    "digit_ratio_in_host",
+    "hyphen_count_in_host",
+    "underscore_in_host",
+    "keyword_hits",
+    "credential_word_hits",
+    "brand_in_host",
+    "brand_in_path",
+    "is_shortener",
+    "path_depth",
+    "query_param_count",
+    "has_suspicious_file_ext",
+    "host_entropy",
+    "all_digits_host",
+    "starts_with_www",
+    "is_shared_hosting",
+    "shared_hosting_subdomain_count",
+    "subdomain_entropy",
+    "qr_source_code",
+    "qr_source_printed",
+    "qr_source_social",
+    "qr_source_email",
+    "qr_source_sms"
+  ],
+  "fresh_test": {
+    "AUC": 0.7685,
+    "Precision": 0.7312,
+    "Recall": 0.39,
+    "F1": 0.5087,
+    "confusion_matrix": [
+      [
+        1457,
+        43
+      ],
+      [
+        183,
+        117
+      ]
+    ],
+    "n_samples": 1800
+  },
+  "top_features": [
+    {
+      "feature": "host_entropy",
+      "importance": 3689
+    },
+    {
+      "feature": "url_length",
+      "importance": 1577
+    },
+    {
+      "feature": "digit_ratio_in_host",
+      "importance": 1541
+    },
+    {
+      "feature": "host_length",
+      "importance": 1193
+    },
+    {
+      "feature": "tld_length",
+      "importance": 1137
+    },
+    {
+      "feature": "subdomain_entropy",
+      "importance": 753
+    },
+    {
+      "feature": "hyphen_count_in_host",
+      "importance": 467
+    },
+    {
+      "feature": "path_length",
+      "importance": 338
+    },
+    {
+      "feature": "num_subdomains",
+      "importance": 243
+    },
+    {
+      "feature": "query_length",
+      "importance": 229
+    }
+  ]
+}

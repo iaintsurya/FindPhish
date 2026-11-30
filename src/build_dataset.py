@@ -4,8 +4,8 @@ Sources used (all public, all free):
   * OpenPhish feed   -> https://openphish.com/feed.txt      (active phishing URLs)
   * Phishing Army    -> https://phishing.army/download/phishing_army_blocklist.txt
   * Tranco top-1M    -> https://tranco-list.eu/top-1m.csv.zip (popular legitimate domains)
-
-Raw downloads are cached in data/raw so the build can be repeated offline.
+  * Common Crawl     -> collected by src/fetch_legit_urls.py (real URLs, including
+                        sites hosted on pages.dev, vercel.app, weebly.com and friends)
 
 Two files are produced:
   data/urls.csv        training + validation data
@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
 TRAIN_OUT = os.path.join(ROOT, 'data', 'urls.csv')
 FRESH_OUT = os.path.join(ROOT, 'data', 'test_fresh.csv')
+CRAWL_OUT = os.path.join(RAW, 'legit_commoncrawl.txt')
 
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
 
@@ -77,6 +78,29 @@ def load_phishing_army():
     return rows
 
 
+def load_phishing_database():
+    """Phishing.Database active list.
+
+    This list is much larger than Phishing Army and, importantly, it is full
+    of pages hosted on shared platforms (pages.dev, vercel.app, weebly.com,
+    github.io and friends). Modern campaigns hide there, so the model has to
+    see plenty of them.
+    """
+    path = os.path.join(RAW, 'phishing_database_active.txt')
+    if not os.path.exists(path):
+        path = fetch('https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/'
+                     'master/phishing-domains-ACTIVE.txt',
+                     'phishing_database_active.txt')
+    rows = []
+    with open(path, encoding='utf-8', errors='ignore') as f:
+        for line in f:
+            line = line.strip().lower()
+            if not line or line.startswith('#'):
+                continue
+            rows.append(('http://' + line + '/', 'phishing_database'))
+    return rows
+
+
 def load_tranco():
     path = fetch('https://tranco-list.eu/top-1m.csv.zip', 'tranco.csv.zip')
     with zipfile.ZipFile(path) as z:
@@ -84,6 +108,15 @@ def load_tranco():
         with z.open(name) as f:
             df = pd.read_csv(f, header=None, names=['rank', 'domain'])
     return [(d, 'tranco') for d in df['domain'] if isinstance(d, str)]
+
+
+def load_crawl_legit():
+    """Real URLs pulled from the Common Crawl index by fetch_legit_urls.py."""
+    if not os.path.exists(CRAWL_OUT):
+        print('no Common Crawl file found, run fetch_legit_urls.py first')
+        return []
+    with open(CRAWL_OUT, encoding='utf-8', errors='ignore') as f:
+        return [(line.strip(), 'commoncrawl') for line in f if line.strip().startswith('http')]
 
 
 def add_path_and_query(url, rng):
@@ -112,15 +145,22 @@ def main(n_legit=9000, seed=42):
 
     openphish = load_openphish()
     army = load_phishing_army()
+    database = load_phishing_database()
     tranco = load_tranco()
+    crawl_legit = load_crawl_legit()
 
     # Phishing seen live today is kept entirely aside as the fresh test set.
-    army_urls = []
     seen = set()
+    army_urls = []
     for url, src in army:
         if url not in seen:
             seen.add(url)
             army_urls.append((url, src))
+
+    # The bigger database list adds the shared hosting pattern that the model
+    # was missing. Cap it so one source does not swamp the others.
+    rng.shuffle(database)
+    database = database[:30000]
 
     # Legitimate domains are split so the fresh test set uses domains that
     # were never part of training.
@@ -138,12 +178,22 @@ def main(n_legit=9000, seed=42):
     # training pool: phishing army + as many legit domains as we have phish
     legit_pool = build_legit(legit_domains, rng)
     phish_pool = [(add_path_and_query(url, rng), src) for url, src in army_urls]
+    phish_pool += [(add_path_and_query(url, rng), src) for url, src in database]
+    rng.shuffle(phish_pool)
     n = min(len(legit_pool), len(phish_pool))
     legit_pool = legit_pool[:n]
     phish_pool = phish_pool[:n]
 
     rows = [{'url': u, 'label': 0, 'source': s} for u, s in legit_pool]
     rows += [{'url': u, 'label': 1, 'source': s} for u, s in phish_pool]
+
+    # Real URLs from Common Crawl go into training as well. These include
+    # honest sites hosted on pages.dev, vercel.app, weebly.com and similar
+    # platforms. Without them the model treats shared hosting as proof of
+    # phishing and misses most modern campaigns.
+    if crawl_legit:
+        rows += [{'url': u, 'label': 0, 'source': s} for u, s in crawl_legit]
+
     rng.shuffle(rows)
 
     fresh_rows = []
@@ -154,13 +204,15 @@ def main(n_legit=9000, seed=42):
     rng.shuffle(fresh_rows)
 
     os.makedirs(os.path.dirname(TRAIN_OUT), exist_ok=True)
-    pd.DataFrame(rows).to_csv(TRAIN_OUT, index=False)
-    pd.DataFrame(fresh_rows).to_csv(FRESH_OUT, index=False)
+    train_df = pd.DataFrame(rows)
+    fresh_df = pd.DataFrame(fresh_rows)
+    train_df.to_csv(TRAIN_OUT, index=False)
+    fresh_df.to_csv(FRESH_OUT, index=False)
 
     print(f'\nwrote {TRAIN_OUT}')
-    print(pd.DataFrame(rows)['label'].value_counts().to_string())
+    print(train_df.groupby(['label', 'source']).size().to_string())
     print(f'\nwrote {FRESH_OUT}')
-    print(pd.DataFrame(fresh_rows)['label'].value_counts().to_string())
+    print(fresh_df.groupby(['label', 'source']).size().to_string())
 
 
 if __name__ == '__main__':
