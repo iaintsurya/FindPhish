@@ -16,6 +16,7 @@ Use it directly:
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -35,6 +36,10 @@ TIMEOUT = 8
 
 _cache = None
 _servers = None
+
+# The lookup runs in several threads, and they all add to the same cache.
+# Without this lock the file can be written while it is being changed.
+_lock = threading.Lock()
 
 
 def rdap_servers():
@@ -80,9 +85,10 @@ def save_cache():
     """
     os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
     temporary = CACHE_PATH + '.tmp'
-    with open(temporary, 'w', encoding='utf-8') as handle:
-        json.dump(_cache, handle)
-    os.replace(temporary, CACHE_PATH)
+    with _lock:
+        with open(temporary, 'w', encoding='utf-8') as handle:
+            json.dump(_cache, handle)
+        os.replace(temporary, CACHE_PATH)
 
 
 def lookup(domain):
@@ -242,7 +248,8 @@ def get_age(domain, refresh=False):
     except Exception:
         # the service is busy or we are offline: try again next time
         return None
-    cache[domain] = age
+    with _lock:
+        cache[domain] = age
     save_cache()
     return age
 
