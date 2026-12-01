@@ -8,6 +8,7 @@ only the hosts that are safe to talk to.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -31,16 +32,32 @@ class ValidationResult:
     host: str = ""
 
 
+SCHEME_PATTERN = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.\-]*):")
+
+
+def scheme_of(raw: str) -> str:
+    """The scheme a link names, or an empty string when it names none."""
+    match = SCHEME_PATTERN.match((raw or "").strip())
+    return match.group(1).lower() if match else ""
+
+
 def normalise_url(raw: str) -> str:
-    """Give a link a scheme so that the rest of the code can rely on one."""
+    """Give a link a scheme so that the rest of the code can rely on one.
+
+    A link that already names a scheme is left as it is, so that links
+    like javascript:alert(1) are rejected for the right reason instead of
+    being quietly turned into an https link.
+    """
     text = (raw or "").strip()
     if not text:
         return text
-    if "://" not in text:
-        if text.lower().startswith("//"):
-            return "https:" + text
-        return "https://" + text
-    return text
+    if "://" in text:
+        return text
+    if text.lower().startswith("//"):
+        return "https:" + text
+    if scheme_of(text):
+        return text
+    return "https://" + text
 
 
 def is_private_address(host: str) -> bool:
@@ -95,6 +112,11 @@ def validate_url(raw: str, resolve: bool = False) -> ValidationResult:
     if any(character in text for character in ("\n", "\r", "\t", " ")):
         return ValidationResult(False, "the link contains whitespace")
 
+    scheme = scheme_of(text)
+    if scheme and scheme not in ALLOWED_SCHEMES:
+        return ValidationResult(False,
+                                f"only http and https links are supported, not {scheme}")
+
     candidate = normalise_url(text)
     try:
         parts = urlsplit(candidate)
@@ -111,12 +133,13 @@ def validate_url(raw: str, resolve: bool = False) -> ValidationResult:
         return ValidationResult(False, "the link has no host name")
     if len(host) > MAX_HOST_LENGTH:
         return ValidationResult(False, "the host name is too long")
+    if is_private_address(host):
+        # this comes first, because an address like 127.0.0.1 has no dot in it
+        return ValidationResult(False, "the link points at a local address")
     if "." not in host and host != "localhost":
         # a public host name always has a dot in it, so "not-a-url" is not
         # a link that could be checked
         return ValidationResult(False, f"'{host}' is not a host name on the internet")
-    if is_private_address(host):
-        return ValidationResult(False, "the link points at a local address")
 
     if resolve and resolves_to_private(host):
         return ValidationResult(False, "the host name resolves to a local address")
