@@ -73,12 +73,12 @@ def main(limit=None):
         cache[host] = answer
         return answer
 
-    # A modest number of workers, because the RDAP service asks for a slow
-    # rate when too many requests arrive together.
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    # Each top level domain has its own registry, so the requests go to many
+    # different servers. That keeps the rate reasonable everywhere.
+    with ThreadPoolExecutor(max_workers=16) as pool:
         for answer in pool.map(work, todo):
             done += 1
-            if done % 200 == 0:
+            if done % 500 == 0:
                 save_cache()
                 rate = done / max(1, time.time() - start)
                 print(f'  {done}/{len(todo)} looked up, {rate:.1f} a second', flush=True)
