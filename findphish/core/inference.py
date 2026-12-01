@@ -31,7 +31,7 @@ _model_path_used: str | None = None
 ADVICE = {
     Verdict.PHISHING: "this link looks like a phishing page, do not open it",
     Verdict.SUSPICIOUS: "something about this link looks off, be careful with it",
-    Verdict.SAFE: "no signs of phishing were found in this link",
+    Verdict.SAFE: "likely safe based on the checks that were available",
     Verdict.INVALID: "this link could not be checked",
     Verdict.UNKNOWN: "this link could not be checked",
 }
@@ -389,6 +389,7 @@ class Scanner:
 
         result.verdict = self._overall(result)
         result.advice = advice_for(result.verdict)
+        result.unavailable_checks = self._unavailable(result)
         if result.verdict is Verdict.PHISHING:
             result.warnings.append("do not open this link")
         elif result.verdict is Verdict.SUSPICIOUS:
@@ -399,23 +400,58 @@ class Scanner:
         return result
 
     def _overall(self, result: ScanResult) -> Verdict:
-        """Work out the final answer from every stage."""
-        if result.feed_state is FeedState.LISTED:
-            return Verdict.PHISHING
+        """Work out the final answer from every stage.
 
-        too_new = any(stage.name == "domain age"
-                      and stage.data.get("too_new") for stage in result.stages)
-        pdns_recent = any(stage.name == "passive dns"
-                          and stage.data.get("recently_seen") for stage in result.stages)
-        if too_new or pdns_recent:
+        The evidence is not all of the same strength. A domain on a live
+        list of phishing hosts, or a link the model is very sure about, is
+        enough to call a link phishing. A domain that is merely new, or a
+        host name that was seen for the first time recently, is a hint and
+        not proof, so on its own it only lifts the answer to suspicious.
+        """
+        # A live list of domains that are serving phishing right now is
+        # the one source that can say a link is phishing by itself.
+        if result.feed_state is FeedState.LISTED:
             return Verdict.PHISHING
 
         score = result.model_score or 0.0
         if score >= self.settings.phishing_threshold:
             return Verdict.PHISHING
+
+        # Supporting evidence. Each of these is a reason to be careful,
+        # not a reason to be certain.
+        supporting = []
+        if any(stage.name == "domain age"
+               and stage.data.get("too_new") for stage in result.stages):
+            supporting.append("the domain was registered very recently")
+        if any(stage.name == "passive dns"
+               and stage.data.get("recently_seen") for stage in result.stages):
+            supporting.append("the host name was only first seen recently")
+
+        if supporting:
+            result.supporting_evidence = list(supporting)
+            # The model already thought it was worth a look, so the weak
+            # signal is what turns that into a firm answer. On its own it
+            # only makes the link suspicious.
+            if score >= self.settings.suspicious_threshold:
+                return Verdict.PHISHING
+            return Verdict.SUSPICIOUS
+
         if score >= self.settings.suspicious_threshold:
             return Verdict.SUSPICIOUS
         return Verdict.SAFE
+
+    def _unavailable(self, result: ScanResult) -> list[str]:
+        """Which checks could not be made, so the answer can say so.
+
+        A link that was only judged by the model is not the same as a
+        link that was also checked against every list, and the output has
+        to make that difference visible.
+        """
+        missing = []
+        for stage in result.stages:
+            if stage.state in ("unavailable", "not_checked"):
+                missing.append(stage.name)
+        return missing
 
     def scan_many(self, urls: list[str]) -> list[ScanResult]:
         """Check a list of links, scoring them all in one go."""
