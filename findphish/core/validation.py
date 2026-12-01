@@ -60,6 +60,29 @@ def normalise_url(raw: str) -> str:
     return "https://" + text
 
 
+def address_is_unsafe(address) -> bool:
+    """True when an address must never be talked to.
+
+    This covers the private networks, the loopback address, the link local
+    ranges that hold the cloud metadata service, the reserved ranges and
+    the addresses that mean nothing at all.
+    """
+    try:
+        parsed = ipaddress.ip_address(str(address).strip("[]"))
+    except ValueError:
+        return False
+    if (parsed.is_private or parsed.is_loopback or parsed.is_link_local
+            or parsed.is_reserved or parsed.is_multicast
+            or parsed.is_unspecified):
+        return True
+    # 169.254.169.254 is the cloud metadata address. It is inside the
+    # link local range, but it is worth naming because reaching it can
+    # hand over the keys of the machine FindPhish is running on.
+    if str(parsed) in ("169.254.169.254", "fd00:ec2::254"):
+        return True
+    return False
+
+
 def is_private_address(host: str) -> bool:
     """True when a host points somewhere on the local network.
 
@@ -73,9 +96,7 @@ def is_private_address(host: str) -> bool:
         address = ipaddress.ip_address(candidate)
     except ValueError:
         return False
-    return (address.is_private or address.is_loopback or address.is_link_local
-            or address.is_reserved or address.is_multicast
-            or address.is_unspecified)
+    return address_is_unsafe(address)
 
 
 def resolves_to_private(host: str) -> bool:
@@ -94,11 +115,8 @@ def resolves_to_private(host: str) -> bool:
         return False
     for info in infos:
         address = info[4][0]
-        try:
-            if ipaddress.ip_address(address).is_private:
-                return True
-        except ValueError:
-            continue
+        if address_is_unsafe(address):
+            return True
     return False
 
 
