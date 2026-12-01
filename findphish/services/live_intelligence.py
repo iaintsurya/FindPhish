@@ -60,7 +60,9 @@ FEEDS = (
 )
 
 _cache_lock = threading.Lock()
-_memory_cache: dict[str, set[str]] = {}
+# the in-memory copy is kept per cache folder and per feed, so that two
+# folders used in the same process never see each other's answers
+_memory_cache: dict[tuple[str, str], set[str]] = {}
 
 
 @dataclass
@@ -180,13 +182,14 @@ def refresh_feed(cache_dir: str, feed: Feed) -> str:
 
 def known_domains(cache_dir: str, feed: Feed) -> set[str]:
     """The host names on a feed, kept in memory once it has been read."""
+    key = (os.path.abspath(cache_dir), feed.name)
     with _cache_lock:
-        cached = _memory_cache.get(feed.name)
+        cached = _memory_cache.get(key)
     if cached is not None:
         return cached
     hosts, _ = load_feed(cache_dir, feed)
     with _cache_lock:
-        _memory_cache[feed.name] = hosts
+        _memory_cache[key] = hosts
     return hosts
 
 
@@ -242,15 +245,6 @@ def check_domain(domain: str, cache_dir: str, refresh: bool = False,
         result.reason = "no domain to check"
         return result
 
-    # the parent domain is checked too, because a phishing page at
-    # secure.example.com is caught by example.com
-    candidates = [domain]
-    from findphish.core.validation import is_private_address
-    if "." in domain:
-        parent = ".".join(domain.split(".")[-2:])
-        if parent and parent not in candidates:
-            candidates.append(parent)
-
     usable = 0
     for feed in FEEDS:
         try:
@@ -262,7 +256,13 @@ def check_domain(domain: str, cache_dir: str, refresh: bool = False,
             result.feeds[feed.name] = "unavailable"
             continue
         usable += 1
-        hit = next((candidate for candidate in candidates if candidate in hosts), None)
+        # The host is covered when the host itself is on the list, or when
+        # the domain that owns it is on the list. A host that only ends
+        # with the same letters is not covered, so badexample.com is not
+        # caught by example.com and sub.example.com is.
+        from findphish.core.domains import host_matches_listed
+
+        hit = host_matches_listed(domain, hosts)
         result.feeds[feed.name] = "listed" if hit else "not_listed"
         if hit:
             result.state = "listed"
