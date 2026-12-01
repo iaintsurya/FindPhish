@@ -17,8 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from domain_age import load_cache, lookup, save_cache  # noqa: E402
-from features import get_host, registrable_domain  # noqa: E402
+from findphish.core.features import get_host, registrable_domain  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
