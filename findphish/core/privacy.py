@@ -63,12 +63,19 @@ def redact_url(url: str, keep_query_names: bool = True) -> str:
     path = parts.path
     if path:
         segments = []
+        hide_next = False
         for segment in path.split("/"):
             lowered = segment.lower()
             if any(word in lowered for word in SENSITIVE_PATH_WORDS):
                 segments.append(PLACEHOLDER)
-            else:
-                segments.append(segment)
+                # whatever comes next is usually the secret itself
+                hide_next = True
+                continue
+            if hide_next and segment:
+                segments.append(PLACEHOLDER)
+                hide_next = False
+                continue
+            segments.append(segment)
         path = "/".join(segments)
 
     return urlunsplit((parts.scheme, parts.netloc, path, query, ""))

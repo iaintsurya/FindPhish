@@ -136,7 +136,17 @@ def environment_overrides() -> dict[str, Any]:
 
 def build_settings(config_dir: str | None = None, cache_dir: str | None = None,
                    **overrides: Any) -> Settings:
-    """Put the settings together, with the later sources winning."""
+    """Put the settings together.
+
+    The order is: the built in defaults, then the configuration file, then
+    the environment, then whatever was given on the command line. The last
+    one wins, so a command line option always beats an environment variable.
+    """
+    # keep what was actually given, because a value that was not given
+    # must not be written over the configuration file
+    given_config_dir = config_dir
+    given_cache_dir = cache_dir
+
     config_dir = config_dir or default_config_dir()
     cache_dir = cache_dir or default_cache_dir()
     settings = Settings(cache_dir=cache_dir, config_dir=config_dir)
@@ -145,5 +155,12 @@ def build_settings(config_dir: str | None = None, cache_dir: str | None = None,
     known = set(Settings().to_dict())
     settings = settings.replace(**{k: v for k, v in stored.items() if k in known})
     settings = settings.replace(**environment_overrides())
-    settings = settings.replace(**{k: v for k, v in overrides.items() if v is not None})
+
+    # the values that were given directly are the last word
+    direct = dict(overrides)
+    if given_config_dir is not None:
+        direct['config_dir'] = given_config_dir
+    if given_cache_dir is not None:
+        direct['cache_dir'] = given_cache_dir
+    settings = settings.replace(**{k: v for k, v in direct.items() if v is not None})
     return settings
