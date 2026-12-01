@@ -1,7 +1,12 @@
 """Feature extraction for FindPhish.
 
-Everything here is computed offline from the URL string itself, so scanning a
-URL never needs a network round trip (except for optional short-link expansion).
+Everything here is computed from the URL string itself. This module never
+makes a network request, so the same link always gives the same features
+and an offline scan is really offline.
+
+Following a shortened link is a separate and explicit step that happens
+before the features are built. It lives in findphish.services.redirect,
+where every hop can be checked before it is taken.
 
 The same module is used by the trainer, the command line tool and the web app,
 so the features can never drift apart between training and prediction.
@@ -313,38 +318,20 @@ def shannon_entropy(text):
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
-def expand_short_url(url, timeout=3):
-    """Follow a redirect if the URL points at a known shortener.
-
-    Uses a plain HTTP request with redirects enabled. Any failure (offline,
-    timeout, blocked) returns the original URL, so scanning never breaks.
-    """
-    import requests
-
-    host = get_host(url)
-    if not any(host == s or host.endswith('.' + s) for s in SHORTENER_DOMAINS):
-        return url
-    try:
-        response = requests.get(url, allow_redirects=True, timeout=timeout,
-                                headers={'User-Agent': 'Mozilla/5.0'})
-        return response.url
-    except Exception:
-        return url
-
-
 def build_features(url, qr_source='none'):
     """Turn a URL into an ordered dictionary of numeric features.
 
-    Most features are read from the real destination, so a shortened link is
-    judged by the page it actually leads to. The shortener flag is read from
-    the original link instead, because that stays true whether or not the
-    redirect could be followed.
+    The shortener flag is read from the host name of the link, because that
+    stays true whether or not the redirect could be followed.
     """
     url = (url or '').strip()
     original_host = get_host(url)
     was_shortened = 1 if any(original_host == s or original_host.endswith('.' + s)
                              for s in SHORTENER_DOMAINS) else 0
-    expanded = expand_short_url(url)
+    # The features are read from the link exactly as it was given. A
+    # shortened link has already been followed by the time the features are
+    # built, because that is an explicit and checked step of its own.
+    expanded = url
     host = get_host(expanded)
     path = get_path(expanded)
     query = get_query(expanded)
