@@ -61,6 +61,19 @@ def verdict(probability):
 
 def score(url, qr_source='none'):
     model = load_model()
+
+    # Look up the age of a domain the tool has never seen before. A domain
+    # registered last week is worth knowing about.
+    try:
+        from domain_age import get_age
+        from features import get_host, registrable_domain, SHARED_HOSTING
+        host = get_host(url)
+        if host and not any(host == p or host.endswith('.' + p)
+                            for p in SHARED_HOSTING):
+            get_age(registrable_domain(host))
+    except Exception:
+        pass
+
     features = build_features(url, qr_source)
     row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
                        columns=FEATURE_NAMES)
@@ -78,7 +91,14 @@ def score(url, qr_source='none'):
     if listed:
         probability = max(probability, 0.99)
 
-    return probability, features, row, listed, reason
+    age_text = 'unknown'
+    if features['domain_age_known']:
+        from domain_age import age_in_days
+        days = age_in_days(features['domain_age_log'])
+        if days is not None:
+            age_text = f'registered {days} days ago'
+
+    return probability, features, row, listed, reason, age_text
 
 
 def shap_chart(url, features, row):
@@ -118,7 +138,7 @@ with tab_link:
         if not url_input.strip():
             st.warning('Paste a link first.')
         else:
-            probability, features, row, listed, reason = score(url_input.strip())
+            probability, features, row, listed, reason, age_text = score(url_input.strip())
             name, icon, advice = verdict(probability)
             if listed and name != 'Phishing':
                 name, icon = 'Phishing', '🔴'
@@ -127,7 +147,7 @@ with tab_link:
             st.progress(probability)
             st.write(f'**Risk score: {probability:.1%}**')
             st.info(advice)
-            st.caption(f'Live phishing list: {reason}')
+            st.caption(f'Live phishing list: {reason}  |  Domain age: {age_text}')
             with st.expander('Why this verdict?'):
                 st.pyplot(shap_chart(url_input.strip(), features, row))
 
@@ -141,7 +161,7 @@ with tab_qr:
             st.error('No QR code could be read from that picture.')
         else:
             st.success(f'The QR code points to: {link}')
-            probability, features, row, listed, reason = score(link, qr_source='qr_code')
+            probability, features, row, listed, reason, age_text = score(link, qr_source='qr_code')
             name, icon, advice = verdict(probability)
             if listed and name != 'Phishing':
                 name, icon = 'Phishing', '🔴'
@@ -150,7 +170,7 @@ with tab_qr:
             st.progress(probability)
             st.write(f'**Risk score: {probability:.1%}**')
             st.info(advice)
-            st.caption(f'Live phishing list: {reason}')
+            st.caption(f'Live phishing list: {reason}  |  Domain age: {age_text}')
             with st.expander('Why this verdict?'):
                 st.pyplot(shap_chart(link, features, row))
 

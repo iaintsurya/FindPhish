@@ -40,9 +40,9 @@ def registrable_host(url):
     return registrable_domain(host)
 
 
-def main():
-    files = [os.path.join(ROOT, 'data', 'urls.csv'),
-             os.path.join(ROOT, 'data', 'test_fresh.csv')]
+def main(limit=None):
+    files = [os.path.join(ROOT, 'data', 'test_fresh.csv'),
+             os.path.join(ROOT, 'data', 'urls.csv')]
     urls = []
     for path in files:
         if os.path.exists(path):
@@ -57,6 +57,8 @@ def main():
 
     cache = load_cache()
     todo = sorted(h for h in hosts if h not in cache)
+    if limit:
+        todo = todo[:limit]
     print(f'{len(hosts)} domains to look up, {len(todo)} of them are new', flush=True)
 
     start = time.time()
@@ -93,4 +95,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    limit = None
+    if len(sys.argv) > 1 and sys.argv[1].isdigit():
+        limit = int(sys.argv[1])
+    main(limit)
