@@ -51,23 +51,36 @@ def test_command_line_json_output():
     assert entries[0]['verdict'] in ('phishing', 'suspicious', 'safe')
 
 
-def test_live_check_finds_a_known_bad_domain():
+def test_live_check_finds_a_known_bad_domain(tmp_path):
+    """The live list check, with a list of our own rather than a public one.
+
+    This used to rely on a domain still being on the CERT.PL list, which
+    made the test fail whenever the real list changed. Now the list is
+    written into a cache folder, so the answer is always the same.
+    """
     sys.path.insert(0, ROOT)
-    from findphish.services.live_intelligence import check_domain
+    from findphish.services import live_intelligence
+    from findphish.services.live_intelligence import FEEDS, check_domain
 
-    cache_dir = os.path.join(ROOT, 'data', 'raw')
+    cache_dir = str(tmp_path / 'cache')
+    os.makedirs(cache_dir, exist_ok=True)
+    with open(os.path.join(cache_dir, FEEDS[0].filename), 'w', encoding='utf-8') as handle:
+        handle.write('0-ilxrc-w285.p9bckp.sbs\n')
+    live_intelligence._memory_cache.clear()
 
-    # a domain that is on the CERT.PL list
-    result = check_domain('0-ilxrc-w285.p9bckp.sbs', cache_dir)
-    assert result.listed is True
+    try:
+        result = check_domain('0-ilxrc-w285.p9bckp.sbs', cache_dir)
+        assert result.listed is True
 
-    # an ordinary site should not be flagged
-    assert check_domain('github.com', cache_dir).listed is False
+        # an ordinary site should not be flagged
+        assert check_domain('github.com', cache_dir).listed is False
 
-    # and the offline mode must never claim that a domain is clean
-    offline = check_domain('github.com', cache_dir, offline=True)
-    assert offline.state == 'not_checked'
-    assert offline.listed is False
+        # and the offline mode must never claim that a domain is clean
+        offline = check_domain('github.com', cache_dir, offline=True)
+        assert offline.state == 'not_checked'
+        assert offline.listed is False
+    finally:
+        live_intelligence._memory_cache.clear()
 
 
 def test_real_brand_url_scores_lower_than_a_lookalike():
