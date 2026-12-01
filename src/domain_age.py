@@ -23,13 +23,36 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_PATH = os.path.join(ROOT, 'data', 'raw', 'domain_ages.json')
 
-RDAP = 'https://rdap.org/domain/'
+# The IANA bootstrap file says which RDAP server is responsible for which
+# top level domain. Asking the registry directly is much faster and far
+# kinder than going through rdap.org, which redirects every request and
+# rate limits hard once you send a few hundred.
+BOOTSTRAP = 'https://data.iana.org/rdap/dns.json'
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
 
 # How long to wait for one answer before giving up on it.
 TIMEOUT = 8
 
 _cache = None
+_servers = None
+
+
+def rdap_servers():
+    """Which RDAP server looks after which top level domain."""
+    global _servers
+    if _servers is not None:
+        return _servers
+    _servers = {}
+    try:
+        request = urllib.request.Request(BOOTSTRAP, headers=HEADERS)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.loads(response.read().decode('utf-8', 'ignore'))
+        for tlds, urls in data.get('services', []):
+            for tld in tlds:
+                _servers[tld.lower()] = urls[0]
+    except Exception:
+        _servers = {}
+    return _servers
 
 
 def load_cache():
@@ -73,7 +96,15 @@ def lookup(domain):
     if not domain:
         return None
 
-    request = urllib.request.Request(RDAP + domain, headers=HEADERS)
+    servers = rdap_servers()
+    top_level = domain.rsplit('.', 1)[-1].lower()
+    base = servers.get(top_level)
+    if not base:
+        # no RDAP service for this top level domain
+        return None
+
+    url = base.rstrip('/') + '/domain/' + domain
+    request = urllib.request.Request(url, headers=HEADERS)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             data = json.loads(response.read().decode('utf-8', 'ignore'))
