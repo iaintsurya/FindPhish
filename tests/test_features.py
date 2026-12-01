@@ -148,21 +148,21 @@ def test_domain_age_is_not_a_model_feature():
 
 def test_shared_hosting_is_not_looked_up():
     # there is no single owner of pages.dev, so there is no age to find
-    from domain_age import domain_to_check
+    from findphish.services.domain_age import domain_to_check
 
     assert domain_to_check('https://something.pages.dev/login') is None
     assert domain_to_check('http://192.168.0.1/login') is None
 
 
 def test_the_domain_that_gets_looked_up():
-    from domain_age import domain_to_check
+    from findphish.services.domain_age import domain_to_check
 
     assert domain_to_check('https://paypal-security.com/login') == 'paypal-security.com'
     assert domain_to_check('https://www.amazon.co.uk/gp/cart') == 'amazon.co.uk'
 
 
 def test_the_age_rule_finds_a_new_domain():
-    from domain_age import age_rule
+    from findphish.services.domain_age import age_rule
 
     result = age_rule('https://paypal-security.com/login', cached_only=True)
     if result['looked_up']:

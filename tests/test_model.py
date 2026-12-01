@@ -19,8 +19,8 @@ def test_model_gives_a_number_between_0_and_1():
     import joblib
     import pandas as pd
 
-    sys.path.insert(0, os.path.join(ROOT, 'src'))
-    from features import FEATURE_NAMES, build_features
+    sys.path.insert(0, ROOT)
+    from findphish.core.features import FEATURE_NAMES, build_features
 
     model = joblib.load(MODEL)
     features = build_features('https://example.com/login')
@@ -50,8 +50,8 @@ def test_command_line_json_output():
 
 
 def test_live_check_finds_a_known_bad_domain():
-    sys.path.insert(0, os.path.join(ROOT, 'src'))
-    from live_check import check_domain
+    sys.path.insert(0, ROOT)
+    from findphish.services.live_intelligence import check_domain
 
     # a domain that is on the CERT.PL list
     result = check_domain('0-ilxrc-w285.p9bckp.sbs')
