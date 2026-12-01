@@ -104,6 +104,29 @@ def age_in_days(age_log):
     return int(round(math.exp(age_log) - 1))
 
 
+def was_checked(urls):
+    """Which of these links have had their domain age looked up.
+
+    A domain that sits on shared hosting is never looked up, because there
+    is no single owner to ask. Those links are left out, so that the
+    training set and the tool see the same thing.
+    """
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from features import get_host, registrable_domain, SHARED_HOSTING
+
+    cache = load_cache()
+    checked = []
+    for url in urls:
+        host = get_host(url)
+        if not host or any(host == p or host.endswith('.' + p)
+                           for p in SHARED_HOSTING):
+            checked.append(False)
+            continue
+        checked.append(registrable_domain(host) in cache)
+    return checked
+
+
 def get_cached_age(domain):
     """Return a saved age if there is one, without touching the network.
 

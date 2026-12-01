@@ -26,6 +26,7 @@ from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from features import FEATURE_NAMES, build_features, get_host  # noqa: E402
+from domain_age import was_checked  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(ROOT, 'model.pkl')
@@ -125,6 +126,17 @@ def main():
     report['model_only'] = score_frame(model, fresh)
     print('model alone, on links it never saw')
     print(json.dumps(report['model_only'], indent=2))
+
+    # ---- the same links, but only the ones whose domain age was looked up
+    # This is the fair comparison for the domain age feature, because the
+    # tool always looks the age up when it scans a link.
+    checked = was_checked(fresh['url'].tolist())
+    checked_frame = fresh[checked].reset_index(drop=True)
+    if len(checked_frame):
+        report['model_only_with_age_checked'] = score_frame(model, checked_frame)
+        report['model_only_with_age_checked']['links'] = int(len(checked_frame))
+        print(f'\nmodel alone, on the {len(checked_frame)} links whose domain age was looked up')
+        print(json.dumps(report['model_only_with_age_checked'], indent=2))
 
     # ---- broken down by where the links came from
     # Each source only holds one kind of link (a phishing feed or a safe
