@@ -44,7 +44,7 @@ def verdict_for(probability):
     return 'SAFE', 'no phishing signs found in the link'
 
 
-def score_url(url, qr_source='none', live=True):
+def score_url(url, qr_source='none', live=True, check_age=True):
     """Score a link with the model, then check it against the live list.
 
     The two checks work together. The model reads the shape of the link and
@@ -53,6 +53,21 @@ def score_url(url, qr_source='none', live=True):
     harmless on the surface.
     """
     model = get_model()
+
+    # If the domain age has never been looked up, look it up now. A link
+    # that was registered last week is worth knowing about, and this is the
+    # only call that waits for the network.
+    if check_age:
+        try:
+            from domain_age import get_age
+            from features import get_host, registrable_domain
+            host = get_host(url)
+            if host and not any(host == p or host.endswith('.' + p)
+                                for p in SHARED_HOSTING):
+                get_age(registrable_domain(host))
+        except Exception:
+            pass
+
     features = build_features(url, qr_source)
     row = pd.DataFrame([[features[name] for name in FEATURE_NAMES]],
                        columns=FEATURE_NAMES)
@@ -75,9 +90,16 @@ def score_url(url, qr_source='none', live=True):
     if listed and label != 'PHISHING':
         label = 'PHISHING'
         advice = 'this domain is on a live phishing list, do not open it'
+    age_text = 'unknown'
+    if features['domain_age_known']:
+        from domain_age import age_in_days
+        days = age_in_days(features['domain_age_log'])
+        if days is not None:
+            age_text = f'{days} days'
     return {'url': url, 'probability': probability, 'verdict': label,
             'advice': advice, 'features': features,
-            'live_listed': listed, 'live_reason': live_reason}
+            'live_listed': listed, 'live_reason': live_reason,
+            'domain_age': age_text}
 
 
 def explain_url(url, qr_source='none'):
@@ -148,6 +170,7 @@ def print_result(result, explain=False):
     print(f'  Risk       [{bar}] {result["probability"]:.1%}')
     print(f'  Verdict    {result["verdict"]} - {result["advice"]}')
     print(f'  Live list  {result["live_reason"]}')
+    print(f'  Domain age {result["domain_age"]}')
     if explain:
         path, contributions, values = explain_url(result['url'])
         print('\n  Why this verdict:')
