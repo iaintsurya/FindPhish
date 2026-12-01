@@ -67,6 +67,8 @@ class ScanResult:
     pdns_age_days: int | None = None
     redirected_to: str | None = None
     advice: str = ""
+    supporting_evidence: list[str] = field(default_factory=list)
+    unavailable_checks: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     stages: list[StageResult] = field(default_factory=list)
     invalid_reason: str = ""
@@ -98,6 +100,8 @@ class ScanResult:
             },
             "redirected_to": self.redirected_to,
             "advice": self.advice,
+            "supporting_evidence": list(self.supporting_evidence),
+            "unavailable_checks": list(self.unavailable_checks),
             "warnings": list(self.warnings),
             "stages": [stage.to_dict() for stage in self.stages],
             "invalid_reason": self.invalid_reason,
