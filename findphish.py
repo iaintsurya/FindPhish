@@ -86,20 +86,35 @@ def score_url(url, qr_source='none', live=True, check_age=True):
     if listed:
         probability = max(probability, 0.99)
 
+    # A domain that was registered days ago is almost never a real site.
+    # This is a rule rather than something the model learned, because a
+    # blocklist is full of domains that no longer exist, and letting the
+    # model learn "the age is unknown means phishing" would be an artefact
+    # of the data rather than a real pattern.
+    age = {'looked_up': False, 'age': None, 'too_new': False, 'reason': ''}
+    if check_age:
+        try:
+            from domain_age import age_rule
+            age = age_rule(url)
+        except Exception:
+            age = {'looked_up': False, 'age': None, 'too_new': False,
+                   'reason': 'the age of this domain is not known'}
+    if age.get('too_new'):
+        probability = max(probability, 0.9)
+
     label, advice = verdict_for(probability)
     if listed and label != 'PHISHING':
         label = 'PHISHING'
         advice = 'this domain is on a live phishing list, do not open it'
-    age_text = 'unknown'
-    if features['domain_age_known']:
-        from domain_age import age_in_days
-        days = age_in_days(features['domain_age_log'])
-        if days is not None:
-            age_text = f'{days} days'
+    elif age.get('too_new') and label != 'PHISHING':
+        label = 'PHISHING'
+        advice = 'this domain was only registered days ago, do not open it'
+
+    age_text = age.get('reason') or 'the age of this domain is not known'
     return {'url': url, 'probability': probability, 'verdict': label,
             'advice': advice, 'features': features,
             'live_listed': listed, 'live_reason': live_reason,
-            'domain_age': age_text}
+            'domain_age': age_text, 'domain_too_new': bool(age.get('too_new'))}
 
 
 def explain_url(url, qr_source='none'):

@@ -70,7 +70,11 @@ def main(limit=None):
         except Exception:
             # a busy server is not an answer, so it is not saved
             return 'retry'
-        cache[host] = answer
+        if answer is None:
+            # the domain does not exist, which is a real answer worth keeping
+            cache[host] = None
+        else:
+            cache[host] = answer
         return answer
 
     # Each top level domain has its own registry, so the requests go to many
@@ -87,6 +91,7 @@ def main(limit=None):
     known = [a for a in cache.values() if isinstance(a, int)]
     print(f'\nfinished in {round(time.time() - start)} seconds')
     print(f'{len(known)} domains have a known age out of {len(cache)} looked up')
+    print(f'{len(cache) - len(known)} domains do not exist any more')
     if known:
         known.sort()
         print(f'median age {known[len(known) // 2]} days')

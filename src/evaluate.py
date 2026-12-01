@@ -26,7 +26,6 @@ from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from features import FEATURE_NAMES, build_features, get_host  # noqa: E402
-from domain_age import was_checked  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(ROOT, 'model.pkl')
@@ -127,16 +126,6 @@ def main():
     print('model alone, on links it never saw')
     print(json.dumps(report['model_only'], indent=2))
 
-    # ---- the same links, but only the ones whose domain age was looked up
-    # This is the fair comparison for the domain age feature, because the
-    # tool always looks the age up when it scans a link.
-    checked = was_checked(fresh['url'].tolist())
-    checked_frame = fresh[checked].reset_index(drop=True)
-    if len(checked_frame):
-        report['model_only_with_age_checked'] = score_frame(model, checked_frame)
-        report['model_only_with_age_checked']['links'] = int(len(checked_frame))
-        print(f'\nmodel alone, on the {len(checked_frame)} links whose domain age was looked up')
-        print(json.dumps(report['model_only_with_age_checked'], indent=2))
 
     # ---- broken down by where the links came from
     # Each source only holds one kind of link (a phishing feed or a safe
@@ -176,9 +165,31 @@ def main():
     print('\nlive list alone, measured on links it does not contain')
     print(json.dumps(report['live_list_only'], indent=2))
 
+    # ---- the domain age rule on its own
+    # A domain registered in the last month is almost never a real site.
+    from domain_age import age_rule
+    too_new = []
+    for url in fresh['url']:
+        try:
+            # only the saved answers are used, so the numbers can be
+            # repeated exactly without going to the network
+            too_new.append(bool(age_rule(url, cached_only=True)['too_new']))
+        except Exception:
+            too_new.append(False)
+    too_new = pd.Series(too_new, index=fresh.index)
+    y = fresh['label'].astype(int)
+
+    report['domain_age_rule'] = {
+        'links_flagged': int(too_new.sum()),
+        'of_those_phishing': int((too_new & (y == 1)).sum()),
+        'of_those_safe': int((too_new & (y == 0)).sum()),
+        'phishing_links_total': int((y == 1).sum()),
+    }
+    print('\ndomain age rule on its own')
+    print(json.dumps(report['domain_age_rule'], indent=2))
+
     # ---- both stages together, still without circularity
     X = features_from_urls(fresh['url'].tolist())
-    y = fresh['label'].astype(int)
     model_flags = model.predict_proba(X)[:, 1] >= THRESHOLD
     all_flags = flagged_by_live(known, fresh)
     combined = pd.Series([m or l for m, l in zip(model_flags, all_flags)],
@@ -194,6 +205,20 @@ def main():
     }
     print('\nboth stages together')
     print(json.dumps(report['both_stages'], indent=2))
+
+    # ---- all three together
+    everything = pd.Series([m or l or a for m, l, a
+                            in zip(model_flags, all_flags, too_new)],
+                           index=fresh.index).astype(int)
+    report['all_three'] = {
+        'Precision': round(float(precision_score(y, everything)), 4),
+        'Recall': round(float(recall_score(y, everything)), 4),
+        'F1': round(float(f1_score(y, everything)), 4),
+        'confusion_matrix': confusion_matrix(y, everything).tolist(),
+        'n_samples': int(len(y)),
+    }
+    print('\nall three together')
+    print(json.dumps(report['all_three'], indent=2))
 
     with open(os.path.join(ROOT, 'evaluation.json'), 'w') as handle:
         json.dump(report, handle, indent=2)

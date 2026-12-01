@@ -1,28 +1,28 @@
 {
   "threshold": 0.45,
   "model_only": {
-    "AUC": 0.9337,
-    "Precision": 0.7726,
-    "Recall": 0.7253,
-    "F1": 0.7482,
+    "AUC": 0.9479,
+    "Precision": 0.8852,
+    "Recall": 0.7869,
+    "F1": 0.8331,
     "confusion_matrix": [
       [
         1524,
         171
       ],
       [
-        220,
-        581
+        357,
+        1318
       ]
     ],
-    "n_samples": 2496
+    "n_samples": 3370
   },
   "model_by_source": {
     "certpl_fresh": {
-      "links": 501,
+      "links": 1375,
       "kind": "phishing",
-      "detection_rate": 0.9122,
-      "mean_risk_score": 0.8787
+      "detection_rate": 0.8575,
+      "mean_risk_score": 0.8231
     },
     "commoncrawl_fresh": {
       "links": 195,
@@ -33,8 +33,8 @@
     "openphish": {
       "links": 300,
       "kind": "phishing",
-      "detection_rate": 0.4133,
-      "mean_risk_score": 0.4299
+      "detection_rate": 0.4633,
+      "mean_risk_score": 0.4766
     },
     "tranco_fresh": {
       "links": 1500,
@@ -44,27 +44,49 @@
     }
   },
   "live_list_only": {
-    "live_list_size": 64230,
+    "live_list_size": 64161,
     "phishing_links_from_a_feed_it_knows": 300,
-    "caught_by_live_list": 147,
+    "caught_by_live_list": 151,
     "safe_links_checked": 1500,
     "safe_links_flagged": 0
   },
+  "domain_age_rule": {
+    "links_flagged": 111,
+    "of_those_phishing": 107,
+    "of_those_safe": 4,
+    "phishing_links_total": 1675
+  },
   "both_stages": {
-    "AUC": 0.9337,
-    "Precision": 0.7998,
-    "Recall": 0.8527,
-    "F1": 0.8254,
+    "AUC": 0.9479,
+    "Precision": 0.8972,
+    "Recall": 0.8907,
+    "F1": 0.8939,
     "confusion_matrix": [
       [
         1524,
         171
       ],
       [
-        118,
-        683
+        183,
+        1492
       ]
     ],
-    "n_samples": 2496
+    "n_samples": 3370
+  },
+  "all_three": {
+    "Precision": 0.8955,
+    "Recall": 0.8949,
+    "F1": 0.8952,
+    "confusion_matrix": [
+      [
+        1520,
+        175
+      ],
+      [
+        176,
+        1499
+      ]
+    ],
+    "n_samples": 3370
   }
 }

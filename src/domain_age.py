@@ -135,6 +135,73 @@ def age_in_days(age_log):
     return int(round(math.exp(age_log) - 1))
 
 
+# A domain registered this recently is almost never a real site.
+RECENT_DAYS = 30
+
+# Platforms with no single owner, so there is no registration date to find.
+SHARED_HOSTING = (
+    'vercel.app', 'pages.dev', 'blogspot.com', 'netlify.app', 'workers.dev',
+    'web.app', 'firebaseapp.com', 'weebly.com', 'github.io', 'herokuapp.com',
+    'wixsite.com', 'square.site', 'glitch.me', 'azurewebsites.net',
+    '000webhostapp.com', 'app.dev', 's3.amazonaws.com', 'cloudfront.net',
+    'gitbook.io', 'myshopify.com',
+)
+
+
+def domain_to_check(url_or_host):
+    """The domain whose age should be looked up, or None.
+
+    IP addresses have no registration date, and shared hosting platforms
+    have no single owner, so neither is worth asking about.
+    """
+    import re
+    host = (url_or_host or '').strip().lower()
+    if '://' in host:
+        host = host.split('://', 1)[1]
+    host = host.split('/')[0].split('?')[0].split('#')[0].split(':')[0]
+    if not host or re.fullmatch(r'\d{1,3}(\.\d{1,3}){3}', host):
+        return None
+    if any(host == p or host.endswith('.' + p) for p in SHARED_HOSTING):
+        return None
+    parts = host.split('.')
+    if len(parts) < 2:
+        return None
+    if '.'.join(parts[-2:]) in ('co.uk', 'org.uk', 'ac.uk', 'gov.in', 'co.in',
+                                 'com.au', 'com.br', 'co.jp', 'co.nz', 'com.sg'):
+        return '.'.join(parts[-3:])
+    return '.'.join(parts[-2:])
+
+
+def age_rule(url_or_host, days=RECENT_DAYS, refresh=False, cached_only=False):
+    """Is this domain too new to be an honest site?
+
+    Returns a dictionary so the tool can explain itself:
+      looked_up  - was an age found
+      age        - how many days ago it was registered
+      too_new    - is it younger than the limit
+      reason     - a sentence for the user
+    """
+    domain = domain_to_check(url_or_host)
+    if not domain:
+        return {'looked_up': False, 'age': None, 'too_new': False,
+                'reason': 'no domain to look up'}
+
+    if cached_only:
+        age = get_cached_age(domain)
+    else:
+        age = get_age(domain, refresh=refresh)
+    if age is None:
+        return {'looked_up': False, 'age': None, 'too_new': False,
+                'reason': 'the age of this domain is not known'}
+
+    too_new = age < days
+    if too_new:
+        reason = f'this domain was registered {age} days ago'
+    else:
+        reason = f'this domain was registered {age} days ago'
+    return {'looked_up': True, 'age': age, 'too_new': too_new, 'reason': reason}
+
+
 def was_checked(urls):
     """Which of these links have had their domain age looked up.
 
@@ -142,19 +209,14 @@ def was_checked(urls):
     is no single owner to ask. Those links are left out, so that the
     training set and the tool see the same thing.
     """
-    import sys
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from features import get_host, registrable_domain, SHARED_HOSTING
-
     cache = load_cache()
     checked = []
     for url in urls:
-        host = get_host(url)
-        if not host or any(host == p or host.endswith('.' + p)
-                           for p in SHARED_HOSTING):
+        domain = domain_to_check(url)
+        if not domain:
             checked.append(False)
             continue
-        checked.append(registrable_domain(host) in cache)
+        checked.append(domain in cache)
     return checked
 
 
