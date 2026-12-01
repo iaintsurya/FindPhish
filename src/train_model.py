@@ -17,6 +17,7 @@ from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from features import FEATURE_NAMES, build_features  # noqa: E402
+from domain_age import was_checked  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -46,6 +47,17 @@ def main():
     X = features_from_urls(df['url'].tolist())
     y = df['label'].astype(int)
 
+    # Only keep the links whose domain age has actually been looked up.
+    # Otherwise the training set would say "the age is unknown" for most
+    # links, while the tool always looks it up when it scans, and the
+    # model would learn the wrong lesson from that gap.
+    covered = was_checked(df['url'].tolist())
+    if covered.any():
+        print(f'domain age was checked for {int(covered.sum())} of {len(covered)} links, '
+              f'keeping only those')
+        X = X[covered]
+        y = y[covered]
+
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, stratify=y, test_size=0.2, random_state=42)
 
@@ -74,9 +86,13 @@ def main():
     fresh_path = os.path.join(ROOT, 'data', 'test_fresh.csv')
     if os.path.exists(fresh_path):
         fresh = pd.read_csv(fresh_path)
+        covered = was_checked(fresh['url'].tolist())
+        if covered.any():
+            fresh = fresh[covered].reset_index(drop=True)
         X_fresh = features_from_urls(fresh['url'].tolist())
         y_fresh = fresh['label'].astype(int)
         metrics['fresh_test'] = score(model, X_fresh, y_fresh)
+        metrics['fresh_test']['links_with_age_checked'] = int(covered.sum())
         print('\nfresh test set (never seen during training)')
         print(json.dumps(metrics['fresh_test'], indent=2))
 
