@@ -111,6 +111,10 @@ def validate_url(raw: str, resolve: bool = False) -> ValidationResult:
         return ValidationResult(False, "the link has no host name")
     if len(host) > MAX_HOST_LENGTH:
         return ValidationResult(False, "the host name is too long")
+    if "." not in host and host != "localhost":
+        # a public host name always has a dot in it, so "not-a-url" is not
+        # a link that could be checked
+        return ValidationResult(False, f"'{host}' is not a host name on the internet")
     if is_private_address(host):
         return ValidationResult(False, "the link points at a local address")
 
