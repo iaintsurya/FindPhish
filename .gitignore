@@ -22,6 +22,15 @@ data/test_fresh.csv
 # The word list is part of the project and must be committed
 !data/wordlist.txt
 
+# A stray directory left behind by an earlier path bug
+MultiplexedPath*/
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+.eggs/
+
 # Local files
 .DS_Store
 .idea/
@@ -30,3 +39,4 @@ data/test_fresh.csv
 
 # Output of a local scan
 last_scan_explanation.png
+*.tmp

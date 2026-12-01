@@ -1,0 +1,10 @@
+{
+  "model.pkl": {
+    "sha256": "65f93dcb43397900433d364fd96eb4af942ef893a028d1664cb8bac3f7d49a6b",
+    "size": 1381188
+  },
+  "wordlist.txt": {
+    "sha256": "992d5723949bc13d62fd78994418a2837123587a59b45dfb6a81a9e8379a7692",
+    "size": 352683
+  }
+}

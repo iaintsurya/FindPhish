@@ -1,0 +1,120 @@
+"""Checking that a link is something we can and should look at.
+
+This module decides what FindPhish is willing to do with a link before
+anything else happens. It keeps the tool from being used as a general
+purpose website fetcher: only the schemes we understand are accepted, and
+only the hosts that are safe to talk to.
+"""
+from __future__ import annotations
+
+import ipaddress
+import socket
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+ALLOWED_SCHEMES = ("http", "https")
+
+# Longest link we are willing to look at.
+MAX_URL_LENGTH = 2048
+
+# Longest host name we accept.
+MAX_HOST_LENGTH = 253
+
+
+@dataclass(frozen=True)
+class ValidationResult:
+    """What we thought of a link."""
+
+    valid: bool
+    reason: str = ""
+    normalised: str = ""
+    host: str = ""
+
+
+def normalise_url(raw: str) -> str:
+    """Give a link a scheme so that the rest of the code can rely on one."""
+    text = (raw or "").strip()
+    if not text:
+        return text
+    if "://" not in text:
+        if text.lower().startswith("//"):
+            return "https:" + text
+        return "https://" + text
+    return text
+
+
+def is_private_address(host: str) -> bool:
+    """True when a host points somewhere on the local network.
+
+    This is what stops a link from making FindPhish talk to a router, a
+    printer or a service that only exists inside the network.
+    """
+    if not host:
+        return False
+    candidate = host.strip("[]")
+    try:
+        address = ipaddress.ip_address(candidate)
+    except ValueError:
+        return False
+    return (address.is_private or address.is_loopback or address.is_link_local
+            or address.is_reserved or address.is_multicast
+            or address.is_unspecified)
+
+
+def resolves_to_private(host: str) -> bool:
+    """True when a host name resolves to a local address.
+
+    A name that looks harmless can still point at 192.168.0.1, so the
+    answer is checked as well as the text.
+    """
+    if not host:
+        return False
+    if is_private_address(host):
+        return True
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError, OSError):
+        return False
+    for info in infos:
+        address = info[4][0]
+        try:
+            if ipaddress.ip_address(address).is_private:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def validate_url(raw: str, resolve: bool = False) -> ValidationResult:
+    """Decide whether a link is worth looking at, and say why not."""
+    text = (raw or "").strip()
+    if not text:
+        return ValidationResult(False, "the link is empty")
+    if len(text) > MAX_URL_LENGTH:
+        return ValidationResult(False, f"the link is longer than {MAX_URL_LENGTH} characters")
+    if any(character in text for character in ("\n", "\r", "\t", " ")):
+        return ValidationResult(False, "the link contains whitespace")
+
+    candidate = normalise_url(text)
+    try:
+        parts = urlsplit(candidate)
+    except ValueError as error:
+        return ValidationResult(False, f"the link could not be parsed: {error}")
+
+    scheme = (parts.scheme or "").lower()
+    if scheme not in ALLOWED_SCHEMES:
+        return ValidationResult(False,
+                                f"only http and https links are supported, not {scheme or 'no scheme'}")
+
+    host = (parts.hostname or "").lower()
+    if not host:
+        return ValidationResult(False, "the link has no host name")
+    if len(host) > MAX_HOST_LENGTH:
+        return ValidationResult(False, "the host name is too long")
+    if is_private_address(host):
+        return ValidationResult(False, "the link points at a local address")
+
+    if resolve and resolves_to_private(host):
+        return ValidationResult(False, "the host name resolves to a local address")
+
+    return ValidationResult(True, "", candidate, host)
