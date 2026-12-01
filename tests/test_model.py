@@ -53,12 +53,19 @@ def test_live_check_finds_a_known_bad_domain():
     sys.path.insert(0, ROOT)
     from findphish.services.live_intelligence import check_domain
 
+    cache_dir = os.path.join(ROOT, 'data', 'raw')
+
     # a domain that is on the CERT.PL list
-    result = check_domain('0-ilxrc-w285.p9bckp.sbs')
-    assert result['listed'] is True
+    result = check_domain('0-ilxrc-w285.p9bckp.sbs', cache_dir)
+    assert result.listed is True
 
     # an ordinary site should not be flagged
-    assert check_domain('github.com')['listed'] is False
+    assert check_domain('github.com', cache_dir).listed is False
+
+    # and the offline mode must never claim that a domain is clean
+    offline = check_domain('github.com', cache_dir, offline=True)
+    assert offline.state == 'not_checked'
+    assert offline.listed is False
 
 
 def test_real_brand_url_scores_lower_than_a_lookalike():
