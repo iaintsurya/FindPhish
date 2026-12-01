@@ -46,7 +46,9 @@ def test_command_line_json_output():
         capture_output=True, text=True, timeout=180)
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
-    assert payload[0]['verdict'] in ('PHISHING', 'SUSPICIOUS', 'SAFE')
+    # the old script writes one result per link, the new one wraps them
+    entries = payload['results'] if isinstance(payload, dict) else payload
+    assert entries[0]['verdict'] in ('phishing', 'suspicious', 'safe')
 
 
 def test_live_check_finds_a_known_bad_domain():

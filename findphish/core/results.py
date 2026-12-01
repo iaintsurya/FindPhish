@@ -66,6 +66,7 @@ class ScanResult:
     pdns_state: str = "not_checked"
     pdns_age_days: int | None = None
     redirected_to: str | None = None
+    advice: str = ""
     warnings: list[str] = field(default_factory=list)
     stages: list[StageResult] = field(default_factory=list)
     invalid_reason: str = ""
@@ -96,6 +97,7 @@ class ScanResult:
                 "days": self.pdns_age_days,
             },
             "redirected_to": self.redirected_to,
+            "advice": self.advice,
             "warnings": list(self.warnings),
             "stages": [stage.to_dict() for stage in self.stages],
             "invalid_reason": self.invalid_reason,
