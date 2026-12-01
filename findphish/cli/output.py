@@ -44,12 +44,8 @@ def stderr_console() -> Console:
 
 def verdict_text(result: ScanResult) -> str:
     """A short sentence about the result."""
-    if result.verdict is Verdict.PHISHING:
-        return "This link looks like a phishing page. Do not open it."
-    if result.verdict is Verdict.SUSPICIOUS:
-        return "Something about this link looks off. Check where it came from."
-    if result.verdict is Verdict.SAFE:
-        return "No signs of phishing were found in this link."
+    if result.advice:
+        return result.advice
     if result.verdict is Verdict.INVALID:
         return f"This link cannot be checked: {result.invalid_reason}"
     return "This link could not be checked."

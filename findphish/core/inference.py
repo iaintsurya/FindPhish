@@ -28,6 +28,20 @@ _model = None
 _model_path_used: str | None = None
 
 
+ADVICE = {
+    Verdict.PHISHING: "this link looks like a phishing page, do not open it",
+    Verdict.SUSPICIOUS: "something about this link looks off, be careful with it",
+    Verdict.SAFE: "no signs of phishing were found in this link",
+    Verdict.INVALID: "this link could not be checked",
+    Verdict.UNKNOWN: "this link could not be checked",
+}
+
+
+def advice_for(verdict: Verdict) -> str:
+    """A sentence saying what to do about a verdict."""
+    return ADVICE.get(verdict, "")
+
+
 class ModelUnavailable(RuntimeError):
     """Raised when the model cannot be used."""
 
@@ -282,6 +296,7 @@ class Scanner:
         self._check_passive_dns(result.host, result)
 
         result.verdict = self._overall(result)
+        result.advice = advice_for(result.verdict)
         if result.verdict is Verdict.PHISHING:
             result.warnings.append("do not open this link")
         elif result.verdict is Verdict.SUSPICIOUS:
