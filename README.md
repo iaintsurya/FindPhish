@@ -70,6 +70,7 @@ features are obvious, some are less so:
 | `tld_is_suspicious` | TLDs like `.zip`, `.mov` and `.xyz` that are far more common in attacks |
 | `credential_word_hits` | Words like `login`, `verify`, `suspended`, `otp` that give away a credential page |
 | `is_shortener` | Link shorteners, which hide the real destination |
+| `domain_under_30_days` | The domain was registered less than a month ago, which almost no honest site is |
 
 Every prediction comes with a SHAP explanation, so the tool can say *why* it
 reached its verdict rather than just giving a number.
@@ -89,6 +90,25 @@ hit anyone's server on every call.
 The two stages cover different ground, which is the whole point. On the test
 set below, the model catches 73% of attacks and the live list catches 147 of
 today's 300 on its own. Together they reach 85.3% recall.
+
+### The age of the domain
+
+There is one more signal worth having: **how long ago the domain was
+registered**. An honest site has usually been around for years. A domain
+registered three days ago is an attack, no matter how nicely it is worded.
+
+The age comes from RDAP, the machine readable version of the public WHOIS
+service, and every answer is saved in `data/raw/domain_ages.json`, so the
+same domain is only looked up once. The scanner looks up any domain it has
+not seen before, which is the one call that waits for the network.
+
+It is worth being honest about how much this actually helps. It is a very
+strong signal for a domain that was registered days ago, and useless for two
+whole groups of attacks: pages hosted on shared platforms, where nobody owns
+the domain, and phishing pages that sit on a legitimate site that was
+compromised. The youngest phishing domains in the test set were one and two
+days old, while the youngest legitimate domain was 27 days old, but most of
+the attacks are not in that age group at all.
 
 ---
 
@@ -151,6 +171,7 @@ python findphish.py --qr photo.png
 
 # rebuild the dataset and train the model from scratch (a few minutes)
 python src/build_dataset.py
+python src/fetch_domain_ages.py
 python src/train_model.py
 python src/evaluate.py
 
@@ -172,6 +193,7 @@ streamlit run app/app.py
 | `python findphish.py --json` | Machine readable output, for scripting |
 | `python findphish.py --no-live` | Skip the live list check and use the model alone |
 | `python src/live_check.py <domain>` | Just check a domain against the live lists |
+| `python src/domain_age.py <domain>` | Just find out how old a domain is |
 | `python src/evaluate.py` | Recalculate every number in this file |
 
 ---
@@ -188,6 +210,7 @@ Real data from real public feeds, never made up:
 | Common Crawl index | real safe URLs | [index.commoncrawl.org](https://index.commoncrawl.org/) |
 | CERT.PL | live list + held out test | [hole.cert.pl](https://hole.cert.pl/) |
 | OpenPhish | live list + live test | [openphish.com](https://openphish.com/) |
+| RDAP | domain registration dates | [rdap.org](https://rdap.org/) |
 
 ### Two traps that had to be fixed first
 
@@ -220,6 +243,8 @@ FindPhish/
 │   ├── train_model.py        trains the model, writes model.pkl
 │   ├── evaluate.py           calculates every number in this README
 │   ├── live_check.py         checks a domain against the live lists
+│   ├── domain_age.py         looks up how old a domain is
+│   ├── fetch_domain_ages.py  fills the saved domain age file
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
 ├── tests/                    28 tests
 ├── data/

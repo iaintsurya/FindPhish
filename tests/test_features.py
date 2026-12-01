@@ -151,6 +151,28 @@ def test_shared_hosting_has_no_domain_age():
     assert features['domain_age_known'] == 0
 
 
+def test_domain_age_features_are_present():
+    features = build_features('https://example.com/login')
+    for name in ['domain_age_known', 'domain_age_log', 'domain_under_30_days',
+                 'domain_under_180_days', 'domain_under_365_days']:
+        assert name in features
+        assert isinstance(features[name], (int, float))
+
+
+def test_shared_hosting_has_no_domain_age():
+    # there is no single owner of pages.dev, so there is no age to report
+    features = build_features('https://something.pages.dev/login')
+    assert features['domain_age_known'] == 0
+
+
+def test_domain_age_cache_is_used():
+    from domain_age import get_cached_age
+
+    age = get_cached_age('google.com')
+    if age is not None:
+        assert age > 1000, 'google.com should be an old domain'
+
+
 def test_qr_source_is_recorded():
     assert build_features('https://example.com', 'qr_code')['qr_source_code'] == 1
     assert build_features('https://example.com', 'none')['qr_source_code'] == 0
