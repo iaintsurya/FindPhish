@@ -201,27 +201,37 @@ def age_rule(url_or_host, days=RECENT_DAYS, refresh=False, cached_only=False,
       looked_up  - was an age found
       age        - how many days ago it was registered
       too_new    - is it younger than the limit
+      source     - where the answer came from
       reason     - a sentence for the user
+
+    The source matters. An age taken from the saved answers is an old
+    answer, and saying so is more honest than letting it look like a
+    fresh lookup.
     """
     domain = domain_to_check(url_or_host)
     if not domain:
         return {'looked_up': False, 'age': None, 'too_new': False,
+                'source': 'none',
                 'reason': 'no domain to look up'}
 
     if cached_only:
         age = get_cached_age(domain, cache_dir)
+        source = 'cache'
     else:
         age = get_age(domain, refresh=refresh, cache_dir=cache_dir)
+        source = 'rdap'
+
     if age is None:
         return {'looked_up': False, 'age': None, 'too_new': False,
+                'source': source,
                 'reason': 'the age of this domain is not known'}
 
     too_new = age < days
-    if too_new:
-        reason = f'this domain was registered {age} days ago'
-    else:
-        reason = f'this domain was registered {age} days ago'
-    return {'looked_up': True, 'age': age, 'too_new': too_new, 'reason': reason}
+    reason = f'this domain was registered {age} days ago'
+    if source == 'cache':
+        reason += ' (from the saved answers)'
+    return {'looked_up': True, 'age': age, 'too_new': too_new,
+            'source': source, 'reason': reason}
 
 
 def was_checked(urls, cache_dir: str | None = None):
