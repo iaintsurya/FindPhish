@@ -1,0 +1,96 @@
+"""Look up the age of every domain in the dataset and save the answers.
+
+This takes a while, because every domain needs one request to the RDAP
+service. The answers are written to data/raw/domain_ages.json, so it only
+has to be done once. After that the training run and the scanner both read
+the saved file.
+
+Run from the project root:
+    python src/fetch_domain_ages.py
+"""
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from domain_age import load_cache, lookup, save_cache  # noqa: E402
+from features import get_host, registrable_domain  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Shared platforms have no single owner, so there is no age to look up.
+# Skipping them saves a lot of pointless requests.
+SHARED = ('pages.dev', 'vercel.app', 'blogspot.com', 'netlify.app',
+          'workers.dev', 'web.app', 'firebaseapp.com', 'weebly.com',
+          'github.io', 'herokuapp.com', 'wixsite.com', 'square.site',
+          'glitch.me', 'azurewebsites.net', '000webhostapp.com', 'app.dev',
+          's3.amazonaws.com', 'cloudfront.net', 'gitbook.io', 'myshopify.com')
+
+
+def registrable_host(url):
+    """The domain to look up, ignoring shared hosting platforms."""
+    host = get_host(url)
+    if not host:
+        return None
+    if any(host == p or host.endswith('.' + p) for p in SHARED):
+        return None
+    return registrable_domain(host)
+
+
+def main():
+    files = [os.path.join(ROOT, 'data', 'urls.csv'),
+             os.path.join(ROOT, 'data', 'test_fresh.csv')]
+    urls = []
+    for path in files:
+        if os.path.exists(path):
+            frame = pd.read_csv(path)
+            urls.extend(frame['url'].tolist())
+
+    hosts = set()
+    for url in urls:
+        host = registrable_host(url)
+        if host:
+            hosts.add(host)
+
+    cache = load_cache()
+    todo = sorted(h for h in hosts if h not in cache)
+    print(f'{len(hosts)} domains to look up, {len(todo)} of them are new', flush=True)
+
+    start = time.time()
+    done = 0
+
+    def work(host):
+        try:
+            answer = lookup(host)
+        except Exception:
+            # a busy server is not an answer, so it is not saved
+            return 'retry'
+        cache[host] = answer
+        return answer
+
+    # A modest number of workers, because the RDAP service asks for a slow
+    # rate when too many requests arrive together.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for answer in pool.map(work, todo):
+            done += 1
+            if done % 200 == 0:
+                save_cache()
+                rate = done / max(1, time.time() - start)
+                print(f'  {done}/{len(todo)} looked up, {rate:.1f} a second', flush=True)
+
+    save_cache()
+    known = [a for a in cache.values() if isinstance(a, int)]
+    print(f'\nfinished in {round(time.time() - start)} seconds')
+    print(f'{len(known)} domains have a known age out of {len(cache)} looked up')
+    if known:
+        known.sort()
+        print(f'median age {known[len(known) // 2]} days')
+        print(f'newer than 30 days: {sum(1 for a in known if a < 30)}')
+        print(f'newer than 180 days: {sum(1 for a in known if a < 180)}')
+
+
+if __name__ == '__main__':
+    main()

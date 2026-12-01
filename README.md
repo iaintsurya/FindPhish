@@ -258,8 +258,6 @@ rather than as proof.
 
 ## What I would do next
 
-- Add WHOIS domain age. New registrations are the strongest single signal
-  and it was left out here because the lookup was too slow at dataset scale.
 - Check the page content itself, behind a timeout and without executing
   anything, for password fields and brand logos.
 - Package the scanner as a browser extension so it runs before a link opens.

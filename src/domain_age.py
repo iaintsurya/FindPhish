@@ -1,0 +1,151 @@
+"""Find out how old a domain is.
+
+The age of a domain is the strongest single hint about phishing. Honest
+sites have been registered for years. A domain that was registered last
+Tuesday is almost always an attack, and no amount of careful wording can
+hide that.
+
+The age comes from RDAP, which is the machine readable version of the
+public WHOIS service. Every answer is saved in a local cache file, so the
+same domain is only looked up once and the tool still works when it is
+offline.
+
+Use it directly:
+    python src/domain_age.py example.com
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE_PATH = os.path.join(ROOT, 'data', 'raw', 'domain_ages.json')
+
+RDAP = 'https://rdap.org/domain/'
+HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
+
+# How long to wait for one answer before giving up on it.
+TIMEOUT = 8
+
+_cache = None
+
+
+def load_cache():
+    """Read the saved answers, if there are any."""
+    global _cache
+    if _cache is not None:
+        return _cache
+    _cache = {}
+    if os.path.exists(CACHE_PATH):
+        try:
+            with open(CACHE_PATH, encoding='utf-8') as handle:
+                _cache = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            # a damaged cache is not worth keeping, it is rebuilt as needed
+            _cache = {}
+    return _cache
+
+
+def save_cache():
+    """Write the cache safely.
+
+    The file is written to a temporary name first and then moved into place.
+    If the program is stopped halfway through, the old file is still intact
+    instead of a half written one.
+    """
+    os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
+    temporary = CACHE_PATH + '.tmp'
+    with open(temporary, 'w', encoding='utf-8') as handle:
+        json.dump(_cache, handle)
+    os.replace(temporary, CACHE_PATH)
+
+
+def lookup(domain):
+    """Ask RDAP how many days ago a domain was registered.
+
+    Returns the number of days, or None when the domain does not exist.
+    Raises nothing for a failed request, so a temporary problem can be
+    told apart from a real answer and tried again later.
+    """
+    domain = (domain or '').strip().lower()
+    if not domain:
+        return None
+
+    request = urllib.request.Request(RDAP + domain, headers=HEADERS)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            data = json.loads(response.read().decode('utf-8', 'ignore'))
+    except urllib.error.HTTPError as error:
+        if error.code in (404, 400):
+            # the domain is not there, or has no single owner
+            return None
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise
+
+    for event in data.get('events', []):
+        if event.get('eventAction') == 'registration':
+            stamp = event.get('eventDate', '')[:10]
+            try:
+                registered = time.mktime(time.strptime(stamp, '%Y-%m-%d'))
+            except ValueError:
+                return None
+            return max(0, int((time.time() - registered) / 86400))
+    return None
+
+
+def age_in_days(age_log):
+    """Turn the stored log value back into a number of days."""
+    if age_log is None or age_log < 0:
+        return None
+    import math
+    return int(round(math.exp(age_log) - 1))
+
+
+def get_cached_age(domain):
+    """Return a saved age if there is one, without touching the network.
+
+    The scanner uses this so a link is judged straight away. If the domain
+    has never been looked up, the age is simply unknown, which the feature
+    set handles with its own flag.
+    """
+    cache = load_cache()
+    return cache.get((domain or '').strip().lower())
+
+
+def get_age(domain, refresh=False):
+    """Return the age of a domain in days, using the cache when possible."""
+    cache = load_cache()
+    domain = (domain or '').strip().lower()
+    if not refresh and domain in cache:
+        return cache[domain]
+    try:
+        age = lookup(domain)
+    except Exception:
+        # the service is busy or we are offline: try again next time
+        return None
+    cache[domain] = age
+    save_cache()
+    return age
+
+
+def main():
+    args = sys.argv[1:]
+    refresh = '--refresh' in args
+    targets = [a for a in args if not a.startswith('--')]
+    if not targets:
+        print('usage: python src/domain_age.py <domain> [--refresh]')
+        return
+
+    for domain in targets:
+        age = get_age(domain, refresh=refresh)
+        if age is None:
+            print(f'{domain:45s} age unknown')
+        else:
+            print(f'{domain:45s} registered {age} days ago')
+
+
+if __name__ == '__main__':
+    main()
