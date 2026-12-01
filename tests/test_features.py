@@ -6,10 +6,11 @@ Run with:
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from features import (FEATURE_NAMES, build_features, get_host, get_path,  # noqa: E402
-                      get_query, get_tld, registrable_domain, shannon_entropy)
+from findphish.core.features import (FEATURE_NAMES, build_features,  # noqa: E402
+                                     get_host, get_path, get_query, get_tld,
+                                     registrable_domain, shannon_entropy)
 
 
 def test_get_host_strips_scheme_and_path():
