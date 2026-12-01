@@ -10,6 +10,7 @@ Run from the project root:
 """
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -63,6 +64,7 @@ def main(limit=None):
 
     start = time.time()
     done = 0
+    lock = threading.Lock()
 
     def work(host):
         try:
@@ -70,10 +72,7 @@ def main(limit=None):
         except Exception:
             # a busy server is not an answer, so it is not saved
             return 'retry'
-        if answer is None:
-            # the domain does not exist, which is a real answer worth keeping
-            cache[host] = None
-        else:
+        with lock:
             cache[host] = answer
         return answer
 
@@ -84,7 +83,8 @@ def main(limit=None):
             done += 1
             if done % 500 == 0:
                 save_cache()
-                rate = done / max(1, time.time() - start)
+                elapsed = max(0.001, time.time() - start)
+                rate = done / elapsed
                 print(f'  {done}/{len(todo)} looked up, {rate:.1f} a second', flush=True)
 
     save_cache()

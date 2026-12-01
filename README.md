@@ -110,14 +110,22 @@ unknown means phishing", which is an artefact of the data rather than a real
 pattern. As a rule it stays honest: a domain registered in the last month is
 suspicious, and nothing else is assumed.
 
-It is worth being honest about how much this actually helps. On the test set
-the rule flags 111 links, and **107 of them really are phishing**, so it is
-far more precise than the model. But it only adds 7 attacks to the combined
-system, because it cannot see two whole groups of attacks: pages hosted on
-shared platforms, where nobody owns the domain, and phishing pages sitting on
-a legitimate site that was compromised. The youngest phishing domains in the
-test set were one and two days old, while the youngest legitimate domain was
-27 days old, but most of the attacks are not in that age group at all.
+It is worth being honest about how much this actually helps. Out of 16,420
+domains looked up, **6,914 no longer exist at all** and 488 were registered in
+the last month. On the test set the rule flags 111 links, and **107 of them
+really are phishing**, so it is far more precise than the model. But it only
+adds 7 attacks to the combined system, because it cannot see two whole groups
+of attacks: pages hosted on shared platforms, where nobody owns the domain,
+and phishing pages sitting on a legitimate site that was compromised. The
+youngest phishing domains in the test set were one and two days old, while the
+youngest legitimate domain was 27 days old, but most of the attacks are not
+in that age group at all.
+
+One practical note: the lookups go straight to the registry that owns each
+top level domain, using the list of RDAP servers that IANA publishes. Going
+through rdap.org instead works, but it redirects every request and starts
+refusing them after a few hundred, which made the first version of this
+about forty times slower.
 
 ---
 
@@ -212,6 +220,7 @@ streamlit run app/app.py
 | `python findphish.py --no-live` | Skip the live list check and use the model alone |
 | `python src/live_check.py <domain>` | Just check a domain against the live lists |
 | `python src/domain_age.py <domain>` | Just find out how old a domain is |
+| `python src/fetch_domain_ages.py` | Fill the saved file of domain ages |
 | `python src/evaluate.py` | Recalculate every number in this file |
 
 ---
