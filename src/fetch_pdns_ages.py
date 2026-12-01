@@ -22,9 +22,10 @@ CACHE = os.path.join(ROOT, 'data', 'raw')
 
 
 def host_of(url):
-    """The host name of a link."""
-    without_scheme = url.split('://', 1)[-1]
-    return without_scheme.split('/')[0].split('?')[0].split('#')[0].lower()
+    """The host name of a link, the same way the rest of the project works it out."""
+    from findphish.core.features import get_host
+
+    return get_host(url)
 
 
 def main(limit=None, workers=4):

@@ -79,14 +79,16 @@ def _cache_path(cache_dir: str) -> str:
 
 
 _cache_lock = threading.Lock()
-_memory_cache: dict[str, dict[str, Any]] = {}
+# the in-memory copy is kept per cache folder, so that two folders
+# used in the same process never see each other's answers
+_memory_caches: dict[str, dict[str, dict[str, Any]]] = {}
 
 
 def load_cache(cache_dir: str) -> dict[str, dict[str, Any]]:
     """Read the saved passive DNS answers."""
     with _cache_lock:
-        if _memory_cache:
-            return _memory_cache
+        if cache_dir in _memory_caches:
+            return _memory_caches[cache_dir]
     path = _cache_path(cache_dir)
     data: dict[str, dict[str, Any]] = {}
     if os.path.exists(path):
@@ -98,8 +100,7 @@ def load_cache(cache_dir: str) -> dict[str, dict[str, Any]]:
     if not isinstance(data, dict):
         data = {}
     with _cache_lock:
-        _memory_cache.clear()
-        _memory_cache.update(data)
+        _memory_caches[cache_dir] = data
     return data
 
 
@@ -112,8 +113,7 @@ def save_cache(cache_dir: str, cache: dict[str, dict[str, Any]]) -> None:
         with open(temporary, "w", encoding="utf-8") as handle:
             json.dump(cache, handle)
         os.replace(temporary, path)
-        _memory_cache.clear()
-        _memory_cache.update(cache)
+        _memory_caches[cache_dir] = cache
 
 
 def _parse_records(body: str) -> tuple[list[str], int | None, int | None, int]:
@@ -205,7 +205,7 @@ def fetch(host: str) -> PassiveDnsResult:
 
 
 def lookup(host: str, cache_dir: str, refresh: bool = False,
-           offline: bool = False) -> PassiveDnsResult:
+           offline: bool = False, cached_only: bool = False) -> PassiveDnsResult:
     """Look a host name up, using the saved answer when there is one.
 
     The states are deliberately clear:
@@ -213,12 +213,23 @@ def lookup(host: str, cache_dir: str, refresh: bool = False,
         not_found    the service answered and knows nothing about the name
         unavailable  the service could not be reached or answered badly
         not_checked  the lookup was not run at all
+
+    With cached_only the saved answer is used and the network is never
+    touched, which is what the evaluation needs so that the numbers can be
+    repeated exactly.
     """
     if offline:
         return PassiveDnsResult(host=host, state="not_checked",
                                  reason="the offline mode does not use the network")
 
     cache = load_cache(cache_dir)
+
+    if cached_only:
+        entry = cache.get(host)
+        if entry is None:
+            return PassiveDnsResult(host=host, state="not_checked",
+                                     reason="there is no saved answer for this host name")
+        return _result_from_entry(host, entry)
     entry = cache.get(host)
     if entry and not refresh:
         stored_at = entry.get("stored_at", 0)
