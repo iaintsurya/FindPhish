@@ -185,11 +185,6 @@ FEATURE_NAMES = [
     'left_label_digit_ratio',
     'left_label_has_date',
     'left_label_segment_count',
-    'domain_age_known',
-    'domain_age_log',
-    'domain_under_30_days',
-    'domain_under_180_days',
-    'domain_under_365_days',
     'qr_source_code',
     'qr_source_printed',
     'qr_source_social',
@@ -326,28 +321,6 @@ def expand_short_url(url, timeout=3):
         return url
 
 
-def domain_age_days(host):
-    """How many days ago the domain was registered, or None if unknown.
-
-    The answer comes from a saved lookup file, so training and scanning do
-    not have to wait for the network. Shared hosting platforms have no
-    single owner and are skipped.
-    """
-    if not host:
-        return None
-    if any(host == p or host.endswith('.' + p) for p in SHARED_HOSTING):
-        return None
-    domain = registrable_domain(host)
-    if not domain:
-        return None
-
-    try:
-        from domain_age import get_cached_age
-    except ImportError:
-        return None
-    return get_cached_age(domain)
-
-
 def build_features(url, qr_source='none'):
     """Turn a URL into an ordered dictionary of numeric features.
 
@@ -420,13 +393,6 @@ def build_features(url, qr_source='none'):
     digits = sum(ch.isdigit() for ch in host)
     hyphens = host.count('-')
 
-    # How old the domain is. A domain registered last week is almost always
-    # an attack, while honest sites have been around for years. The answer
-    # is not available for shared hosting platforms, so a separate flag says
-    # whether the age was known at all.
-    age = domain_age_days(host)
-    age_known = 1 if age is not None else 0
-    age_days = age if age is not None else -1
 
     # Is this address sitting on a shared hosting platform, and how many
     # subdomain labels were bolted onto it?
@@ -484,11 +450,6 @@ def build_features(url, qr_source='none'):
         'left_label_digit_ratio': round(_safe_div(left_digits, len(left_label)), 4),
         'left_label_has_date': 1 if date_pattern.search(left_label) else 0,
         'left_label_segment_count': len(left_segments),
-        'domain_age_known': age_known,
-        'domain_age_log': round(math.log1p(max(age_days, 0)), 4) if age_known else -1.0,
-        'domain_under_30_days': 1 if age_known and age_days < 30 else 0,
-        'domain_under_180_days': 1 if age_known and age_days < 180 else 0,
-        'domain_under_365_days': 1 if age_known and age_days < 365 else 0,
         'qr_source_code': 1 if src == 'qr_code' else 0,
         'qr_source_printed': 1 if src == 'printed' else 0,
         'qr_source_social': 1 if src == 'social_media' else 0,

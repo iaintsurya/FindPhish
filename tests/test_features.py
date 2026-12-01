@@ -137,40 +137,36 @@ def test_date_in_the_project_name_is_spotted():
     assert build_features('https://my-portfolio.pages.dev/x')['left_label_has_date'] == 0
 
 
-def test_domain_age_features_are_present():
-    features = build_features('https://example.com/login')
-    for name in ['domain_age_known', 'domain_age_log', 'domain_under_30_days',
-                 'domain_under_180_days', 'domain_under_365_days']:
-        assert name in features
-        assert isinstance(features[name], (int, float))
+def test_domain_age_is_not_a_model_feature():
+    # the age of a domain is handled by a rule in the scanner, not by the
+    # model, so it must not turn up among the features
+    for name in FEATURE_NAMES:
+        assert not name.startswith('domain_age')
+        assert not name.startswith('domain_under')
 
 
-def test_shared_hosting_has_no_domain_age():
-    # there is no single owner of pages.dev, so there is no age to report
-    features = build_features('https://something.pages.dev/login')
-    assert features['domain_age_known'] == 0
+def test_shared_hosting_is_not_looked_up():
+    # there is no single owner of pages.dev, so there is no age to find
+    from domain_age import domain_to_check
+
+    assert domain_to_check('https://something.pages.dev/login') is None
+    assert domain_to_check('http://192.168.0.1/login') is None
 
 
-def test_domain_age_features_are_present():
-    features = build_features('https://example.com/login')
-    for name in ['domain_age_known', 'domain_age_log', 'domain_under_30_days',
-                 'domain_under_180_days', 'domain_under_365_days']:
-        assert name in features
-        assert isinstance(features[name], (int, float))
+def test_the_domain_that_gets_looked_up():
+    from domain_age import domain_to_check
+
+    assert domain_to_check('https://paypal-security.com/login') == 'paypal-security.com'
+    assert domain_to_check('https://www.amazon.co.uk/gp/cart') == 'amazon.co.uk'
 
 
-def test_shared_hosting_has_no_domain_age():
-    # there is no single owner of pages.dev, so there is no age to report
-    features = build_features('https://something.pages.dev/login')
-    assert features['domain_age_known'] == 0
+def test_the_age_rule_finds_a_new_domain():
+    from domain_age import age_rule
 
-
-def test_domain_age_cache_is_used():
-    from domain_age import get_cached_age
-
-    age = get_cached_age('google.com')
-    if age is not None:
-        assert age > 1000, 'google.com should be an old domain'
+    result = age_rule('https://paypal-security.com/login', cached_only=True)
+    if result['looked_up']:
+        assert result['age'] is not None
+        assert result['too_new'] == (result['age'] < 30)
 
 
 def test_qr_source_is_recorded():

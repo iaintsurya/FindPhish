@@ -61,21 +61,21 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.9337,
-    "Precision": 0.7917,
-    "Recall": 0.7116,
-    "F1": 0.7495,
+    "AUC": 0.9479,
+    "Precision": 0.8944,
+    "Recall": 0.7588,
+    "F1": 0.8211,
     "confusion_matrix": [
       [
         1545,
         150
       ],
       [
-        231,
-        570
+        404,
+        1271
       ]
     ],
-    "n_samples": 2496
+    "n_samples": 3370
   },
   "top_features": [
     {

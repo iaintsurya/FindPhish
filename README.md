@@ -88,10 +88,10 @@ the model thought. The lists are cached locally, so checking a link does not
 hit anyone's server on every call.
 
 The two stages cover different ground, which is the whole point. On the test
-set below, the model catches 73% of attacks and the live list catches 147 of
-today's 300 on its own. Together they reach 85.3% recall.
+set below, the model catches 79% of attacks and the live list catches 151 of
+today's 300 on its own. Together they reach 89.1% recall.
 
-### The age of the domain
+### Stage 3: the age of the domain
 
 There is one more signal worth having: **how long ago the domain was
 registered**. An honest site has usually been around for years. A domain
@@ -102,34 +102,51 @@ service, and every answer is saved in `data/raw/domain_ages.json`, so the
 same domain is only looked up once. The scanner looks up any domain it has
 not seen before, which is the one call that waits for the network.
 
-It is worth being honest about how much this actually helps. It is a very
-strong signal for a domain that was registered days ago, and useless for two
-whole groups of attacks: pages hosted on shared platforms, where nobody owns
-the domain, and phishing pages that sit on a legitimate site that was
-compromised. The youngest phishing domains in the test set were one and two
-days old, while the youngest legitimate domain was 27 days old, but most of
-the attacks are not in that age group at all.
+This one is a **rule** rather than something the model learned, and that
+choice matters. A blocklist is full of domains that no longer exist, so if
+the age were a model feature the model would learn the shortcut "the age is
+unknown means phishing", which is an artefact of the data rather than a real
+pattern. As a rule it stays honest: a domain registered in the last month is
+suspicious, and nothing else is assumed.
+
+It is worth being honest about how much this actually helps. On the test set
+the rule flags 111 links, and **107 of them really are phishing**, so it is
+far more precise than the model. But it only adds 7 attacks to the combined
+system, because it cannot see two whole groups of attacks: pages hosted on
+shared platforms, where nobody owns the domain, and phishing pages sitting on
+a legitimate site that was compromised. The youngest phishing domains in the
+test set were one and two days old, while the youngest legitimate domain was
+27 days old, but most of the attacks are not in that age group at all.
 
 ---
 
 ## Results
 
-Measured on 2,496 links that were **held out of training entirely**. The
+Measured on 3,370 links that were **held out of training entirely**. The
 numbers below come from `evaluation.json`, written by `src/evaluate.py`.
 
 | | AUC | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Model only | 0.934 | 0.773 | 0.725 | 0.748 |
-| Both stages | 0.934 | **0.800** | **0.853** | **0.825** |
+| Model only | 0.948 | 0.885 | 0.787 | 0.833 |
+| Model + live list | 0.948 | **0.897** | **0.891** | **0.894** |
+| All three | 0.948 | 0.896 | **0.895** | **0.895** |
 
 Broken down by where the links came from:
 
 | Source | Links | Kind | Detection rate |
 |---|---|---|---|
-| CERT.PL, held out | 501 | phishing | 91.2% |
-| OpenPhish, live today | 300 | phishing | 41.3% |
+| CERT.PL, held out | 1,375 | phishing | 85.8% |
+| OpenPhish, live today | 300 | phishing | 46.3% |
 | Common Crawl, held out | 195 | safe | 3.6% flagged |
 | Tranco top-1M, held out | 1,500 | safe | 10.9% flagged |
+
+The three stages on their own:
+
+| Stage | Links it flags | Of those, really phishing |
+|---|---|---|
+| Model | — | 79% of all attacks |
+| Live list | 151 of today's 300 attacks | 100% |
+| Domain age rule | 111 | **96.4%** |
 
 The live list was measured with **half of every feed deliberately kept out of
 it** before the test, so it was never being asked about a link it already had
@@ -138,7 +155,7 @@ and would mean nothing.
 
 ### Being honest about the gap
 
-The 91% detection rate on CERT.PL and the 41% on OpenPhish are very different
+The 86% detection rate on CERT.PL and the 46% on OpenPhish are very different
 numbers, and the reason is worth stating plainly. CERT.PL domains are mostly
 randomly named, newly registered and bare, which is exactly the shape the
 model learned from the blocklists. OpenPhish carries the campaigns that are
@@ -148,7 +165,7 @@ running **right now**, and those are smarter: they hide on shared hosting
 way.
 
 That is the honest state of URL-text phishing detection, and it is the reason
-FindPhish has a second stage that does not rely on the text at all. A tool
+FindPhish has two more stages that do not rely on the text at all. A tool
 that only did the first half would miss most of today's attacks.
 
 ---
@@ -210,7 +227,7 @@ Real data from real public feeds, never made up:
 | Common Crawl index | real safe URLs | [index.commoncrawl.org](https://index.commoncrawl.org/) |
 | CERT.PL | live list + held out test | [hole.cert.pl](https://hole.cert.pl/) |
 | OpenPhish | live list + live test | [openphish.com](https://openphish.com/) |
-| RDAP | domain registration dates | [rdap.org](https://rdap.org/) |
+| RDAP | domain registration dates | [data.iana.org/rdap](https://data.iana.org/rdap/dns.json) |
 
 ### Two traps that had to be fixed first
 
@@ -246,7 +263,7 @@ FindPhish/
 │   ├── domain_age.py         looks up how old a domain is
 │   ├── fetch_domain_ages.py  fills the saved domain age file
 │   └── fetch_legit_urls.py   pulls safe URLs from Common Crawl
-├── tests/                    28 tests
+├── tests/                    32 tests
 ├── data/
 │   ├── wordlist.txt          English words, used to spot machine made names
 │   ├── raw/                  downloaded feeds, not in git
@@ -264,7 +281,7 @@ FindPhish/
 python -m pytest tests -q
 ```
 
-28 tests covering the feature extraction, the model, and the command line
+32 tests covering the feature extraction, the model, and the command line
 tool end to end. They also run on every push through GitHub Actions, which is
 how the missing word list on non Linux machines was found and fixed.
 
@@ -285,4 +302,6 @@ rather than as proof.
 
 - Check the page content itself, behind a timeout and without executing
   anything, for password fields and brand logos.
+- Use a passive DNS feed to catch the campaigns that sit on a legitimate
+  domain that was compromised, which neither the text nor the age can see.
 - Package the scanner as a browser extension so it runs before a link opens.
