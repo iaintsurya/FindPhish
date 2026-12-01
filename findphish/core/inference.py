@@ -100,8 +100,96 @@ def model_info() -> ModelInfo:
     return info
 
 
-def load_model(path: str | None = None):
-    """Load the model once and keep it."""
+def model_feature_names(model) -> list[str] | None:
+    """The feature names the model was trained on, in order.
+
+    LightGBM keeps them on the model, so the real order can be checked
+    rather than assumed.
+    """
+    names = getattr(model, "feature_name_", None)
+    if names:
+        return [str(name) for name in names]
+    names = getattr(model, "feature_names_in_", None)
+    if names is not None:
+        return [str(name) for name in names]
+    return None
+
+
+def check_feature_schema(model) -> None:
+    """Refuse a model whose features are not the ones the code produces.
+
+    The count is checked, and so is the order. A model that was fitted on
+    the same number of columns in a different order would give confident
+    nonsense, and that must never happen quietly.
+    """
+    expected = list(FEATURE_NAMES)
+    found = model_feature_names(model)
+    count = int(getattr(model, "n_features_in_", 0) or 0)
+
+    if count and count != len(expected):
+        raise ModelUnavailable(
+            f"the model was trained on {count} features but the code "
+            f"produces {len(expected)}. The model and the feature code do "
+            "not match, so no result would be trustworthy.")
+
+    if found is not None and found != expected:
+        missing = [name for name in expected if name not in found]
+        extra = [name for name in found if name not in expected]
+        if missing or extra:
+            detail = (f"it is missing {missing} and has {extra} that the "
+                      "code does not produce")
+        else:
+            detail = ("the features are the same but in a different order, "
+                      f"the model expects {found[:5]} and so on")
+        raise ModelUnavailable(
+            "the model was trained on a different set of features, so no "
+            f"result would be trustworthy: {detail}.")
+
+    from findphish.core.resources import feature_fingerprint, manifest_schema
+
+    schema = manifest_schema()
+    recorded = schema.get("feature_names")
+    if recorded:
+        if list(recorded) != expected:
+            raise ModelUnavailable(
+                "the packaged manifest describes a different set of "
+                "features than the code produces, so the model cannot be "
+                "trusted.")
+        recorded_fingerprint = schema.get("feature_fingerprint")
+        if recorded_fingerprint and recorded_fingerprint != feature_fingerprint(expected):
+            raise ModelUnavailable(
+                "the feature fingerprint in the manifest does not match the "
+                "features the code produces, so the model cannot be trusted.")
+
+
+def verify_model_file(path: str) -> None:
+    """Check the checksum of a model file against the manifest.
+
+    This runs before the file is unpickled, because unpickling a file that
+    is not the one we shipped is the dangerous part.
+    """
+    from findphish.core.resources import (MODEL_NAME, manifest, sha256_of)
+
+    expected = manifest().get(MODEL_NAME, {}).get("sha256")
+    if not expected:
+        raise ModelUnavailable(
+            "the package does not say what the model file should look "
+            "like, so the model cannot be checked. Reinstall FindPhish.")
+    actual = sha256_of(path)
+    if actual != expected:
+        raise ModelUnavailable(
+            "the model file does not match the checksum in the package "
+            "manifest, so it has been changed or damaged and will not be "
+            "used.")
+
+
+def load_model(path: str | None = None, *, trusted: bool = False):
+    """Load the model once and keep it.
+
+    The model that comes with the package is checked against the manifest
+    before it is opened. A model from somewhere else is a trust decision,
+    so the caller has to say that they trust it.
+    """
     global _model, _model_path_used
     from findphish.core.resources import MODEL_NAME, resource_path
 
@@ -114,19 +202,22 @@ def load_model(path: str | None = None):
                 f"the model is missing at {target}. "
                 "Train it with 'python src/build_dataset.py' and "
                 "'python src/train_model.py', or reinstall FindPhish.")
+
+        if path is None:
+            verify_model_file(target)
+        elif not trusted:
+            raise ModelUnavailable(
+                "loading a model from a file you chose is a trust decision, "
+                "because a pickle file can run code when it is opened. "
+                "Pass trusted=True to say that you trust this file.")
+
         try:
             model = joblib.load(target)
         except Exception as error:
             raise ModelUnavailable(
                 f"the model at {target} could not be loaded: {error}") from error
 
-        expected = len(FEATURE_NAMES)
-        found = int(getattr(model, "n_features_in_", 0) or 0)
-        if found and found != expected:
-            raise ModelUnavailable(
-                f"the model was trained on {found} features but the code "
-                f"produces {expected}. The model and the feature code do not "
-                "match, so no result would be trustworthy.")
+        check_feature_schema(model)
 
         if path is None:
             _model = model
@@ -229,7 +320,8 @@ class Scanner:
             detail = f"{detail}, which is very recent for a real site"
         result.add_stage(StageResult("domain age", result.domain_age_state, detail,
                                      {"age_days": age.get("age"),
-                                      "too_new": bool(age.get("too_new"))}))
+                                      "too_new": bool(age.get("too_new")),
+                                      "source": age.get("source", "unknown")}))
 
     def _check_passive_dns(self, host: str, result: ScanResult) -> None:
         from findphish.services.passive_dns import lookup

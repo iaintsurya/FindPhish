@@ -80,9 +80,26 @@ def manifest() -> dict:
         return {}
     try:
         with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+            data = json.load(handle)
     except (OSError, json.JSONDecodeError):
         return {}
+    return data if isinstance(data, dict) else {}
+
+
+def manifest_schema() -> dict:
+    """What the manifest says about the model, or an empty dict."""
+    schema = manifest().get("schema")
+    return schema if isinstance(schema, dict) else {}
+
+
+def feature_fingerprint(feature_names) -> str:
+    """A short fingerprint of an ordered list of feature names.
+
+    Two feature lists that give the same fingerprint have the same names
+    in the same order.
+    """
+    joined = "\n".join(feature_names)
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
 @lru_cache(maxsize=8)
@@ -112,8 +129,13 @@ def wordlist_path() -> str:
     return resource_path(WORDLIST_NAME)
 
 
-def write_manifest(directory: str | None = None) -> dict:
-    """Write the checksum manifest for the packaged files."""
+def write_manifest(directory: str | None = None, schema: dict | None = None) -> dict:
+    """Write the checksum manifest for the packaged files.
+
+    The schema section says which features the model was trained on and in
+    what order, so that a model can be checked against the code that uses
+    it rather than only against its file size.
+    """
     directory = directory or _resource_dir()
     os.makedirs(directory, exist_ok=True)
     entries = {}
@@ -122,8 +144,12 @@ def write_manifest(directory: str | None = None) -> dict:
         if os.path.exists(path):
             entries[name] = {"sha256": sha256_of(path),
                              "size": os.path.getsize(path)}
+    if schema is not None:
+        entries["schema"] = schema
     path = os.path.join(directory, "manifest.json")
-    with open(path, "w", encoding="utf-8") as handle:
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
         json.dump(entries, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    os.replace(temporary, path)
     return entries
