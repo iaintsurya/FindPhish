@@ -22,6 +22,8 @@ from findphish.cli.commands import config as config_command
 from findphish.cli.commands import doctor as doctor_command
 from findphish.cli.commands import explain as explain_command
 from findphish.cli.commands import feeds as feeds_command
+from findphish.cli.commands import inspect as inspect_command
+from findphish.cli.commands import message as message_inspector_command
 from findphish.cli.commands import model as model_command
 from findphish.cli.commands import qr as qr_command
 from findphish.cli.errors import FindPhishError
@@ -106,6 +108,55 @@ def check_link(
                          redact=redact)
     _run(check_command.run_check, url, settings,
          output_format=output_format, explain=explain, output=output)
+
+
+@app.command("inspect")
+def inspect_link(
+    url: str = typer.Argument(..., help="The link to take apart."),
+    output_format: str = typer.Option("text", "--format",
+                                       help="text, json or jsonl."),
+    output: str = typer.Option(None, "--output", help="Write the result to a file."),
+    top: int = typer.Option(8, "--top", help="How many features to show."),
+    no_live: bool = typer.Option(False, "--no-live",
+                                 help="Do not use the live phishing lists."),
+    offline: bool = typer.Option(False, "--offline",
+                                  help="Do not use the network at all."),
+    cache_dir: str = typer.Option(None, "--cache-dir",
+                                   help="Where the downloaded lists are kept."),
+) -> None:
+    """Take a link apart and see what is inside it.
+
+    Shows the shape of the link, what about it looks odd, what every
+    intelligence source had to say, and what the model weighed up. The
+    link is never opened.
+    """
+    settings = _settings(offline=offline, no_live=no_live, cache_dir=cache_dir)
+    _run(inspect_command.run_inspect, url, settings,
+         output_format=output_format, output=output, top=top)
+
+
+@app.command("message")
+def message_command(
+    source: str = typer.Argument(...,
+                                 help="The message, or the name of a file holding it."),
+    output_format: str = typer.Option("text", "--format",
+                                       help="text, json or jsonl."),
+    output: str = typer.Option(None, "--output", help="Write the result to a file."),
+    no_live: bool = typer.Option(False, "--no-live",
+                                 help="Do not use the live phishing lists."),
+    offline: bool = typer.Option(False, "--offline",
+                                  help="Do not use the network at all."),
+    cache_dir: str = typer.Option(None, "--cache-dir",
+                                   help="Where the downloaded lists are kept."),
+) -> None:
+    """Look at the links and the wording in a message.
+
+    Paste the message, or give the name of a file holding it. The message
+    is not stored anywhere.
+    """
+    settings = _settings(offline=offline, no_live=no_live, cache_dir=cache_dir)
+    _run(message_inspector_command.run_message, source, settings,
+         output_format=output_format, output=output)
 
 
 @app.command("qr")
