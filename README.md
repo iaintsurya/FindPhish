@@ -539,16 +539,32 @@ See `ethics.txt` for the rules this project holds itself to.
 
 ---
 
-## What I would do next
+## Known limitations and evaluation boundaries
 
-- The OpenPhish detection rate is still the weak spot. Passive DNS closes
-  part of it, and the rest needs a signal that looks at the page itself
-  without opening it, which is not something that can be done safely yet.
-- The false alarm rate on bare domains is 14.7%. Real browsing traffic has
-  paths and query strings, and the rate should be measured on that.
-- The model has never been calibrated, so its score is not a real world
-  chance of being phishing. The wording says so, but the number could be
-  made meaningful.
-- A browser extension would be the natural next thing, but it needs a local
-  service with real authentication, and doing that badly would be worse
-  than not doing it.
+FindPhish is a working link-analysis tool, not a guarantee that a link is
+safe. Its limits are measured and should remain visible:
+
+- **Compromised legitimate websites:** URL-text features can miss phishing
+  pages hosted on genuine sites. Passive DNS and live intelligence help,
+  but neither source is complete. The evaluation report breaks results
+  down by source so this gap is not hidden inside one headline score.
+- **URL-shape bias:** the false-positive rate measured on bare domains is
+  not representative of links containing realistic paths and query strings.
+  `python src/evaluate.py` now reports separate results for bare domains,
+  path-only URLs, query-only URLs and URLs containing both.
+- **Score calibration:** evaluation now reports Brier score, expected
+  calibration error and reliability bins on the independent fresh test set.
+  These are diagnostics, not a calibration transform. The displayed model
+  score must not be interpreted as the real-world probability of phishing.
+  A calibration transform should only be fitted with a dedicated calibration
+  split and verified on a separate, representative test set.
+- **Browser extension:** no extension is shipped. The open design proposal
+  is intentionally separate because a local service needs a reviewed
+  authentication and lifecycle model. Do not treat the proposal as an
+  implemented or installable feature.
+- **External intelligence availability:** RDAP, passive DNS and live feeds
+  can be unavailable, rate-limited or stale. FindPhish reports unavailable
+  checks rather than treating missing evidence as a clean result.
+
+These boundaries are part of the product's security posture. Do not remove
+them to make the project sound more capable than the evidence supports.
