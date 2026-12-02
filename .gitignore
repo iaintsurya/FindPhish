@@ -19,8 +19,8 @@ data/raw/
 data/urls.csv
 data/test_fresh.csv
 
-# The word list is part of the project and must be committed
-!data/wordlist.txt
+# The word list lives inside the package now, where the code looks for it
+# first. It is committed there, so nothing else has to be kept.
 
 # A stray directory left behind by an earlier path bug
 MultiplexedPath*/
