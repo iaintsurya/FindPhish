@@ -69,7 +69,10 @@ def test_the_domain_that_owns_a_host_does_cover_it():
 def test_the_public_suffix_is_worked_out_correctly():
     assert public_suffix("www.example.co.uk") == "co.uk"
     assert public_suffix("example.com") == "com"
-    assert public_suffix("example.pages.dev") == "dev"
+    # pages.dev is a private suffix: every subdomain belongs to a
+    # different person, so the suffix is pages.dev itself.
+    assert public_suffix("example.pages.dev") == "pages.dev"
+    assert public_suffix("foo.pages.dev") == "pages.dev"
 
 
 def test_the_domain_that_is_owned_is_worked_out_correctly():
@@ -77,6 +80,9 @@ def test_the_domain_that_is_owned_is_worked_out_correctly():
     assert registrable_domain("sub.example.com") == "example.com"
     assert registrable_domain("www.example.co.uk") == "example.co.uk"
     assert registrable_domain("192.168.0.1") == ""
+    # shared hosting platforms: every subdomain is its own domain
+    assert registrable_domain("example.pages.dev") == "example.pages.dev"
+    assert registrable_domain("foo.pages.dev") == "foo.pages.dev"
 
 
 # --------------------------------------------------------------- the checking
