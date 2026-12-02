@@ -1,5 +1,7 @@
 {
   "validation": {
+    "split": "random_internal_validation",
+    "method": "train_test_split stratify=label test_size=0.2 random_state=42",
     "AUC": 0.9841,
     "Precision": 0.9006,
     "Recall": 0.9618,
@@ -17,6 +19,7 @@
     "n_samples": 4974
   },
   "n_train": 19894,
+  "n_validation": 4974,
   "features": [
     "url_length",
     "host_length",
@@ -61,21 +64,23 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.9428,
-    "Precision": 0.8677,
-    "Recall": 0.8264,
-    "F1": 0.8466,
+    "split": "independent_held_out_test",
+    "method": "hosts and owned domains used in training are excluded",
+    "AUC": 0.9442,
+    "Precision": 0.8647,
+    "Recall": 0.8244,
+    "F1": 0.8441,
     "confusion_matrix": [
       [
-        1461,
-        209
+        1442,
+        205
       ],
       [
-        288,
-        1371
+        279,
+        1310
       ]
     ],
-    "n_samples": 3329
+    "n_samples": 3236
   },
   "top_features": [
     {

@@ -53,12 +53,27 @@ TWO_LEVEL_SUFFIXES = (
 
 @functools.lru_cache(maxsize=1)
 def _extractor():
-    """The public suffix extractor, with the list that ships in the package."""
+    """The public suffix extractor, with the list that ships in the package.
+
+    The private part of the list is used as well, and that matters more
+    than it sounds. The private part is the list of platforms where every
+    subdomain belongs to somebody different:
+
+        myshop.github.io      one person
+        theirshop.github.io   another person
+        mysite.pages.dev      one person
+        theirsite.pages.dev   another person
+
+    Without it, all of those collapse onto one name, and a check for
+    leakage or a block list match ends up treating a hundred unrelated
+    sites as one site.
+    """
     if tldextract is None:
         return None
     # suffix_list_urls=() means the list inside the package is used and
     # nothing is downloaded, so this works with no network.
-    return tldextract.TLDExtract(suffix_list_urls=())
+    return tldextract.TLDExtract(suffix_list_urls=(),
+                                 include_psl_private_domains=True)
 
 
 def public_suffix(host: str) -> str:
@@ -126,6 +141,48 @@ def registrable_domain(host: str) -> str:
     if "." in suffix:
         return ".".join(labels[-3:])
     return ".".join(labels[-2:])
+
+
+# Hosting platforms and free subdomain services. On each of these, every
+# subdomain belongs to a different person, so two links under the same
+# name are two different sites rather than one site seen twice.
+#
+# This matters for two things. A block list that lists one site on one of
+# these must not be treated as listing every site on the platform. And a
+# training and a test set that both hold links under the same name are
+# not holding the same site twice.
+SHARED_PLATFORMS = (
+    "000webhostapp.com", "app.dev", "azurewebsites.net", "base44.app",
+    "beacons.ai", "b-cdn.net", "bio.link", "bitbucket.io", "blogger.com",
+    "blogspot.com", "carrd.co", "cloudfront.net", "cpanel.site",
+    "eu.cc", "firebaseapp.com", "framer.app", "gitbook.io", "github.io",
+    "gitlab.io", "glitch.me", "godaddysites.com", "herokuapp.com",
+    "jimdofree.com", "linktr.ee", "myshopify.com", "netlify.app",
+    "notion.site", "onrender.com", "pages.dev", "readthedocs.io",
+    "repl.co", "serv00.net", "sharepoint.com", "sitecore.rio",
+    "squarespace.com", "surge.sh", "tw1.ru", "tumblr.com", "us.cc",
+    "vercel.app", "weebly.com", "web.app", "wixsite.com",
+    "wordpress.com", "workers.dev", "xsph.ru", "zya.me",
+)
+
+
+def is_shared_platform(domain: str) -> bool:
+    """True when a domain is a hosting platform rather than one owner.
+
+    Two links under one of these are two different sites. An overlap
+    between a training set and a test set is therefore expected, and it
+    is not the model having seen the answer.
+    """
+    domain = (domain or "").strip().lower()
+    if not domain:
+        return False
+    if domain in SHARED_PLATFORMS:
+        return True
+    # a site on a platform, such as myshop.pages.dev
+    for platform in SHARED_PLATFORMS:
+        if domain.endswith("." + platform):
+            return True
+    return False
 
 
 def host_matches_listed(host: str, listed: set[str]) -> str | None:

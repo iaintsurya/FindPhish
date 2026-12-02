@@ -296,32 +296,60 @@ def main(n_legit=9000, seed=42):
 
     rng.shuffle(rows)
 
-    fresh_rows = []
-    fresh_legit = build_legit(fresh_legit_domains, rng)
+    # The domain that owns a site is kept out of the test set too, not
+    # only the host name. Two links under one host are the same site.
+    # Two links under one owned domain are usually the same site too,
+    # unless the domain is a hosting platform where every subdomain
+    # belongs to somebody different.
+    from findphish.core.domains import is_shared_platform, registrable_domain
 
-    # The test links are chosen by host name, not by row, so that a site
-    # cannot appear on both sides of the split. The hosts that were used
-    # for training are left out of the test set completely.
-    # The hosts that were used for training. OpenPhish is not in here,
-    # because it was never trained on, and it is the fairest fresh list
-    # there is.
+    def owned_domain(url):
+        host = url.split('/')[2].lower()
+        return registrable_domain(host)
+
+    training_domains = set()
+    for url, _ in army + database:
+        training_domains.add(owned_domain(url))
+    for url, _ in crawl_train:
+        training_domains.add(owned_domain(url))
+    for url, _ in shared_legit:
+        training_domains.add(owned_domain(url))
+    training_domains = {domain for domain in training_domains
+                         if domain and not is_shared_platform(domain)}
+
+    def in_a_trained_domain(url):
+        domain = owned_domain(url)
+        return bool(domain) and domain in training_domains
+
+    # The test links are chosen by host name and owned domain, so that a
+    # site cannot appear on both sides of the split. The hosts and owned
+    # domains that were used for training are left out of the test set
+    # completely. OpenPhish is not part of the training lists, so it is
+    # excluded from the host holdout below by construction.
     training_hosts = {url.split('/')[2].lower()
                       for url, _ in army + database}
     training_hosts |= {url.split('/')[2].lower() for url, _ in crawl_train}
     training_hosts |= {url.split('/')[2].lower() for url, _ in shared_legit}
 
-    fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish
-                   if url.split('/')[2].lower() not in training_hosts]
+    fresh_rows = []
+    fresh_legit = [(url, src) for url, src in build_legit(fresh_legit_domains, rng)
+                    if not in_a_trained_domain(url)]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'tranco_fresh'} for u, s in fresh_legit]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'commoncrawl_fresh'}
-                   for u, s in crawl_fresh]
+                   for u, s in crawl_fresh
+                   if not in_a_trained_domain(u)]
+
+    fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish
+                   if url.split('/')[2].lower() not in training_hosts
+                   and not in_a_trained_domain(url)]
     fresh_rows += [{'url': u, 'label': 1, 'source': s} for u, s in fresh_phish]
 
     # CERT.PL entries are the fairest test of all: they are mostly absent
     # from the training lists, so they show how the model handles attacks
     # that were not part of what it learned.
     certpl_only = [(url, src) for url, src in certpl
-                   if url.split('/')[2].lower() not in training_hosts]
+                   if url.split('/')[2].lower() not in training_hosts
+                   and not in_a_trained_domain(url)]
     rng.shuffle(certpl_only)
     certpl_only = certpl_only[:4000]
     fresh_rows += [{'url': u, 'label': 1, 'source': 'certpl_fresh'}
