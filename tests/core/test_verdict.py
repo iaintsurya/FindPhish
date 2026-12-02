@@ -121,3 +121,59 @@ def test_the_result_says_which_checks_were_missing():
     result.add_stage(StageResult("model", "scored", "scored"))
     missing = Scanner(build_settings(offline=True))._unavailable(result)
     assert missing == ["live lists"]
+
+
+# ------------------------------------------------------------- boundaries
+def test_the_suspicious_threshold_is_a_firm_line(scanner):
+    """A score exactly at 0.45 is suspicious, 0.44 is safe."""
+    assert scanner._overall(make_result(score=0.45)) is Verdict.SUSPICIOUS
+    assert scanner._overall(make_result(score=0.44)) is Verdict.SAFE
+
+
+def test_supporting_evidence_turns_a_middle_score_into_phishing(scanner):
+    """A new domain plus a score at the suspicious line is phishing."""
+    result = make_result(score=0.45, stages=[NEW_DOMAIN])
+    assert scanner._overall(result) is Verdict.PHISHING
+
+
+def test_supporting_evidence_below_the_line_stays_suspicious(scanner):
+    """A new domain plus a score below the suspicious line is not phishing."""
+    result = make_result(score=0.44, stages=[NEW_DOMAIN])
+    assert scanner._overall(result) is Verdict.SUSPICIOUS
+
+
+def test_supporting_evidence_with_a_high_score_is_phishing(scanner):
+    """A new domain plus a score at the phishing line is phishing."""
+    result = make_result(score=0.75, stages=[NEW_DOMAIN])
+    assert scanner._overall(result) is Verdict.PHISHING
+
+
+def test_an_unavailable_feed_is_never_treated_as_clean(scanner):
+    """A feed that could not be reached does not make a link safe."""
+    result = make_result(score=0.01, feed_state=FeedState.UNAVAILABLE)
+    result.add_stage(StageResult("live lists", "unavailable",
+                                 "the list could not be reached"))
+    assert scanner._overall(result) is Verdict.SAFE
+
+
+def test_an_unavailable_feed_with_a_suspicious_score_is_suspicious(scanner):
+    result = make_result(score=0.50, feed_state=FeedState.UNAVAILABLE)
+    result.add_stage(StageResult("live lists", "unavailable",
+                                 "the list could not be reached"))
+    assert scanner._overall(result) is Verdict.SUSPICIOUS
+
+
+def test_a_domain_that_is_not_too_new_is_not_supporting_evidence(scanner):
+    not_new = StageResult("domain age", "found", "registered 4000 days ago",
+                          {"age_days": 4000, "too_new": False, "source": "rdap"})
+    result = make_result(score=0.10, stages=[not_new])
+    assert scanner._overall(result) is Verdict.SAFE
+    assert result.supporting_evidence == []
+
+
+def test_passive_dns_that_is_not_recent_is_not_supporting_evidence(scanner):
+    not_recent = StageResult("passive dns", "found", "seen years ago",
+                             {"age_days": 2000, "recently_seen": False})
+    result = make_result(score=0.10, stages=[not_recent])
+    assert scanner._overall(result) is Verdict.SAFE
+    assert result.supporting_evidence == []
