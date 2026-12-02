@@ -12,8 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from findphish.core.validation import (address_is_unsafe,  # noqa: E402
-                                       is_private_address, resolves_to_private)
+from findphish.core.validation import address_is_unsafe, is_private_address, resolves_to_private  # noqa: E402
 from findphish.services import redirect  # noqa: E402
 from findphish.services.redirect import resolve  # noqa: E402
 

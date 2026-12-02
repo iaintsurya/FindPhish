@@ -1,9 +1,6 @@
 """The commands that look after the live lists."""
 from __future__ import annotations
 
-import time
-
-import typer
 from rich.table import Table
 
 from findphish.cli.output import stderr_console, stdout_console

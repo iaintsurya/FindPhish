@@ -1,8 +1,6 @@
 """The command that reads a link out of a QR code picture."""
 from __future__ import annotations
 
-import typer
-
 from findphish.cli.errors import FileProblem
 from findphish.cli.output import render_format, render_result, stderr_console, stdout_console
 from findphish.core.config import Settings

@@ -13,11 +13,11 @@ even when the model was unsure.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     """The possible answers."""
 
     SAFE = "safe"
@@ -27,7 +27,7 @@ class Verdict(str, Enum):
     UNKNOWN = "unknown"
 
 
-class FeedState(str, Enum):
+class FeedState(StrEnum):
     """What the live lists could tell us."""
 
     LISTED = "listed"

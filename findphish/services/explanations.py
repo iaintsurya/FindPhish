@@ -81,7 +81,8 @@ def explain(model, row, feature_names: list[str], output_path: str | None = None
             base = base[0]
 
         data = row.iloc[0].values if hasattr(row, "iloc") else row
-        pairs = sorted(zip(feature_names, list(values[0]), list(data)),
+        pairs = sorted(zip(feature_names, list(values[0]), list(data),
+                             strict=False),
                        key=lambda item: abs(item[1]), reverse=True)
 
         explanation = Explanation(

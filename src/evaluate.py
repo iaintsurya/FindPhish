@@ -23,8 +23,7 @@ import sys
 
 import joblib
 import pandas as pd
-from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -253,7 +252,9 @@ def main():
 
     # ---- the model and the live list together
     all_flags = flagged_by_live(known, fresh)
-    combined = pd.Series([m or l for m, l in zip(model_flags, all_flags)],
+    combined = pd.Series([model_flag or live_flag
+                         for model_flag, live_flag
+                         in zip(model_flags, all_flags, strict=True)],
                          index=fresh.index).astype(int)
 
     report['both_stages'] = {
@@ -268,8 +269,10 @@ def main():
     print(json.dumps(report['both_stages'], indent=2))
 
     # ---- everything together
-    everything = pd.Series([m or l or a or p for m, l, a, p
-                            in zip(model_flags, all_flags, too_new, pdns_recent)],
+    everything = pd.Series([model_flag or live_flag or age_flag or dns_flag
+                            for model_flag, live_flag, age_flag, dns_flag
+                            in zip(model_flags, all_flags, too_new,
+                                     pdns_recent, strict=True)],
                            index=fresh.index).astype(int)
     report['all_four'] = {
         'Precision': round(float(precision_score(y, everything)), 4),

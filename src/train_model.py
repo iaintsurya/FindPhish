@@ -11,8 +11,7 @@ import joblib
 import pandas as pd
 import shap
 from lightgbm import LGBMClassifier
-from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -88,8 +87,7 @@ def main():
     # The model lives inside the package, because that is where the tool
     # looks for it. There is only one copy, so a freshly trained model is
     # always the one that gets used.
-    from findphish.core.resources import (feature_fingerprint, model_path,
-                                          write_manifest)
+    from findphish.core.resources import feature_fingerprint, model_path, write_manifest
 
     target = model_path()
     os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -108,7 +106,7 @@ def main():
     plt.close('all')
 
     importance = sorted(
-        zip(FEATURE_NAMES, model.feature_importances_.tolist()),
+        zip(FEATURE_NAMES, model.feature_importances_.tolist(), strict=True),
         key=lambda pair: pair[1], reverse=True)
     metrics['top_features'] = [{'feature': f, 'importance': int(v)} for f, v in importance[:10]]
 

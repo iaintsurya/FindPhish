@@ -227,7 +227,7 @@ def main(n_legit=9000, seed=42):
     # were never part of training.
     tranco_domains = []
     seen = set()
-    for domain, src in tranco:
+    for domain, _src in tranco:
         if domain not in seen:
             seen.add(domain)
             tranco_domains.append(domain)

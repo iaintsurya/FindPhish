@@ -19,26 +19,11 @@ It never opens anything.
 from __future__ import annotations
 
 import ipaddress
-import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlsplit
 
-from findphish.core.domains import public_suffix, registrable_domain as owned_domain
-
-# Characters that people read as one another. A link that uses a capital
-# I where a lower case l belongs is meant to look like a familiar name
-# without actually being it.
-CONFUSABLES = {
-    "l": "i",
-    "i": "l",
-    "1": "l",
-    "0": "o",
-    "o": "0",
-    "rn": "m",
-    "vv": "w",
-    "cl": "d",
-    "vv": "w",
-}
+from findphish.core.domains import public_suffix
+from findphish.core.domains import registrable_domain as owned_domain
 
 # The schemes that can be shown to a person safely.
 KNOWN_SCHEMES = ("http", "https")

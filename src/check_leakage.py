@@ -82,9 +82,9 @@ def report():
                  'herokuapp.com', 'wixsite.com', 'glitch.me', 's3.amazonaws.com')
     counts = {}
     for platform in platforms:
-        phish = sum(1 for url, label in zip(train['url'], train['label'])
+        phish = sum(1 for url, label in zip(train['url'], train['label'], strict=True)
                     if label == 1 and host_of(url).endswith(platform))
-        safe = sum(1 for url, label in zip(train['url'], train['label'])
+        safe = sum(1 for url, label in zip(train['url'], train['label'], strict=True)
                    if label == 0 and host_of(url).endswith(platform))
         counts[platform] = {'phishing': phish, 'safe': safe}
     findings['shared_hosting_in_training'] = counts

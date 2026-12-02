@@ -7,8 +7,6 @@ import json
 import os
 import sys
 
-import pytest
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
@@ -16,8 +14,7 @@ if ROOT not in sys.path:
 from findphish.core.config import Settings, build_settings  # noqa: E402
 from findphish.core.privacy import redact_url  # noqa: E402
 from findphish.core.results import FeedState, ScanResult, Verdict  # noqa: E402
-from findphish.core.validation import (is_private_address,  # noqa: E402
-                                       normalise_url, validate_url)
+from findphish.core.validation import is_private_address, normalise_url, validate_url  # noqa: E402
 
 
 # ---------------------------------------------------------------- links

@@ -2,16 +2,14 @@
 import os
 import sys
 
-import pytest
-
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from findphish.core.anatomy import analyse, suspicious_characteristics  # noqa: E402
 from findphish.core.config import build_settings  # noqa: E402
-from findphish.core.inspection import inspect, verdict_note  # noqa: E402
 from findphish.core.inference import Scanner  # noqa: E402
+from findphish.core.inspection import inspect, verdict_note  # noqa: E402
 from findphish.core.message import analyse_message, find_links, language_signals  # noqa: E402
 
 

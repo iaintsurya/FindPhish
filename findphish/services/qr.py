@@ -8,7 +8,6 @@ would use a lot of memory for no good reason.
 """
 from __future__ import annotations
 
-import io
 import os
 from dataclasses import dataclass
 

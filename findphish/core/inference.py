@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any
 
 import joblib
 import pandas as pd
@@ -168,7 +169,7 @@ def verify_model_file(path: str) -> None:
     This runs before the file is unpickled, because unpickling a file that
     is not the one we shipped is the dangerous part.
     """
-    from findphish.core.resources import (MODEL_NAME, manifest, sha256_of)
+    from findphish.core.resources import MODEL_NAME, manifest, sha256_of
 
     expected = manifest().get(MODEL_NAME, {}).get("sha256")
     if not expected:

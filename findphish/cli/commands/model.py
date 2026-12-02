@@ -1,13 +1,11 @@
 """The commands that describe the model."""
 from __future__ import annotations
 
-import typer
 from rich.table import Table
 
 from findphish.cli.output import stdout_console
 from findphish.core.config import Settings
 from findphish.core.inference import model_info
-from findphish.core.resources import manifest
 
 
 def run_model_info(settings: Settings) -> int:
