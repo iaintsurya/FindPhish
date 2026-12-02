@@ -88,6 +88,14 @@ def registrable_domain(host: str) -> str:
     if not host or "." not in host:
         return ""
 
+    # An address is not a domain
+    import ipaddress
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return ""
+    except ValueError:
+        pass
+
     extractor = _extractor()
     if extractor is not None:
         try:
@@ -96,13 +104,20 @@ def registrable_domain(host: str) -> str:
             name = getattr(parts, "top_domain_under_public_suffix", None)
             if name is None:
                 name = parts.registered_domain
-            return name or ""
+            if name:
+                return name
         except Exception:
             pass
 
     suffix = public_suffix(host)
     if not suffix:
-        return ""
+        # A name under a suffix that the list does not know, such as one
+        # of the reserved names. The last two labels are the best guess
+        # that can be made.
+        labels = host.split(".")
+        if len(labels) < 2:
+            return ""
+        return ".".join(labels[-2:])
     labels = host.split(".")
     if labels[-1] != suffix:
         return ""
