@@ -72,6 +72,7 @@ class ScanResult:
     warnings: list[str] = field(default_factory=list)
     stages: list[StageResult] = field(default_factory=list)
     invalid_reason: str = ""
+    explanation: dict[str, Any] | None = None
 
     def add_stage(self, stage: StageResult) -> None:
         self.stages.append(stage)
@@ -103,6 +104,7 @@ class ScanResult:
             "supporting_evidence": list(self.supporting_evidence),
             "unavailable_checks": list(self.unavailable_checks),
             "warnings": list(self.warnings),
+            "explanation": self.explanation,
             "stages": [stage.to_dict() for stage in self.stages],
             "invalid_reason": self.invalid_reason,
         }

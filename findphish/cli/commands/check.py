@@ -32,15 +32,16 @@ def run_check(url: str, settings: Settings, output_format: str = "text",
         except Exception as error:
             stderr_console().print(f"[yellow]the explanation could not be made: {error}[/yellow]")
 
+    # The explanation goes into the result itself, so that it appears in
+    # the json and the jsonl output as well as on the screen.
+    if explanation is not None and getattr(explanation, "contributions", None):
+        result.explanation = explanation.to_dict()
+
     if output_format == "text":
         console = stdout_console()
         render_result(result, console, explain=explain, explanation=explanation)
     else:
         from findphish.cli.output import render_format
-        if explanation is not None and getattr(explanation, "contributions", None):
-            payload = result.to_dict()
-            payload["explanation"] = explanation.to_dict()
-            result.stages.append(payload["explanation"]) if False else None
         render_format([result], output_format, output)
 
     if result.verdict is Verdict.INVALID:
