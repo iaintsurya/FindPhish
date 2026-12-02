@@ -1,52 +1,52 @@
 {
   "threshold": 0.45,
   "model_only": {
-    "AUC": 0.9479,
-    "Precision": 0.8852,
-    "Recall": 0.7869,
-    "F1": 0.8331,
+    "AUC": 0.9428,
+    "Precision": 0.8582,
+    "Recall": 0.8354,
+    "F1": 0.8467,
     "confusion_matrix": [
       [
-        1524,
-        171
+        1441,
+        229
       ],
       [
-        357,
-        1318
+        273,
+        1386
       ]
     ],
-    "n_samples": 3370
+    "n_samples": 3329
   },
   "model_by_source": {
     "certpl_fresh": {
       "links": 1375,
       "kind": "phishing",
-      "detection_rate": 0.8575,
-      "mean_risk_score": 0.8231
+      "detection_rate": 0.9105,
+      "mean_risk_score": 0.8624
     },
     "commoncrawl_fresh": {
-      "links": 195,
+      "links": 170,
       "kind": "safe",
-      "detection_rate": 0.0359,
-      "mean_risk_score": 0.0356
+      "detection_rate": 0.0471,
+      "mean_risk_score": 0.0402
     },
     "openphish": {
-      "links": 300,
+      "links": 284,
       "kind": "phishing",
-      "detection_rate": 0.4633,
-      "mean_risk_score": 0.4766
+      "detection_rate": 0.4718,
+      "mean_risk_score": 0.4589
     },
     "tranco_fresh": {
       "links": 1500,
       "kind": "safe",
-      "detection_rate": 0.1093,
-      "mean_risk_score": 0.098
+      "detection_rate": 0.1473,
+      "mean_risk_score": 0.1284
     }
   },
   "live_list_only": {
     "live_list_size": 64161,
-    "phishing_links_from_a_feed_it_knows": 300,
-    "caught_by_live_list": 151,
+    "phishing_links_from_a_feed_it_knows": 284,
+    "caught_by_live_list": 142,
     "safe_links_checked": 1500,
     "safe_links_flagged": 0
   },
@@ -54,35 +54,35 @@
     "links_flagged": 111,
     "of_those_phishing": 107,
     "of_those_safe": 4,
-    "phishing_links_total": 1675
+    "phishing_links_total": 1659
   },
   "passive_dns_rule": {
-    "links_flagged": 440,
-    "of_those_phishing": 438,
+    "links_flagged": 439,
+    "of_those_phishing": 437,
     "of_those_safe": 2,
-    "phishing_links_total": 1675
+    "phishing_links_total": 1659
   },
   "passive_dns_by_source": {
     "certpl_fresh": {
       "links": 1375,
       "kind": "phishing",
       "flagged_by_passive_dns": 370,
-      "links_the_model_missed": 196,
-      "of_those_caught_by_passive_dns": 32
+      "links_the_model_missed": 123,
+      "of_those_caught_by_passive_dns": 10
     },
     "commoncrawl_fresh": {
-      "links": 195,
+      "links": 170,
       "kind": "safe",
       "flagged_by_passive_dns": 0,
       "links_the_model_missed": 0,
       "of_those_caught_by_passive_dns": 0
     },
     "openphish": {
-      "links": 300,
+      "links": 284,
       "kind": "phishing",
-      "flagged_by_passive_dns": 68,
-      "links_the_model_missed": 161,
-      "of_those_caught_by_passive_dns": 33
+      "flagged_by_passive_dns": 67,
+      "links_the_model_missed": 150,
+      "of_those_caught_by_passive_dns": 35
     },
     "tranco_fresh": {
       "links": 1500,
@@ -93,36 +93,54 @@
     }
   },
   "both_stages": {
-    "AUC": 0.9479,
-    "Precision": 0.8972,
-    "Recall": 0.8907,
-    "F1": 0.8939,
+    "AUC": 0.9428,
+    "Precision": 0.8689,
+    "Recall": 0.915,
+    "F1": 0.8914,
     "confusion_matrix": [
       [
-        1524,
-        171
+        1441,
+        229
       ],
       [
-        183,
-        1492
+        141,
+        1518
       ]
     ],
-    "n_samples": 3370
+    "n_samples": 3329
   },
   "all_four": {
-    "Precision": 0.8965,
-    "Recall": 0.9152,
-    "F1": 0.9058,
+    "Precision": 0.869,
+    "Recall": 0.9313,
+    "F1": 0.899,
     "confusion_matrix": [
       [
-        1518,
-        177
+        1437,
+        233
       ],
       [
-        142,
-        1533
+        114,
+        1545
       ]
     ],
-    "n_samples": 3370
+    "n_samples": 3329
+  },
+  "final_verdict": {
+    "note": "the answer the tool gives, with every rule the same as the scanner",
+    "Precision": 0.939,
+    "Recall": 0.8813,
+    "F1": 0.9092,
+    "confusion_matrix": [
+      [
+        1575,
+        95
+      ],
+      [
+        197,
+        1462
+      ]
+    ],
+    "n_samples": 3329,
+    "phishing_verdicts": 1557
   }
 }
