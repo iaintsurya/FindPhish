@@ -151,12 +151,12 @@ findphish check --help
 
 | Command | Purpose |
 | --- | --- |
-| findphish check <url> | Analyse one URL and return a verdict. |
-| findphish inspect <url> | Show URL anatomy, evidence, and model details. |
-| findphish qr <image> | Read a URL from a QR-code image and analyse it. |
-| findphish batch <file> | Analyse URLs from a file. |
-| findphish message <file> | Extract and analyse URLs in a message. |
-| findphish explain <url> | Display the model explanation; optionally save a chart. |
+| findphish check URL | Analyse one URL and return a verdict. |
+| findphish inspect URL | Show URL anatomy, evidence, and model details. |
+| findphish qr IMAGE | Read a URL from a QR-code image and analyse it. |
+| findphish batch FILE | Analyse URLs from a file. |
+| findphish message FILE | Extract and analyse URLs in a message. |
+| findphish explain URL | Display the model explanation; optionally save a chart. |
 | findphish feeds status | Display the status of local threat-feed data. |
 | findphish feeds refresh | Refresh supported threat feeds. |
 | findphish model info | Display model metadata and feature information. |
