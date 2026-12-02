@@ -1,22 +1,22 @@
 {
   "validation": {
-    "AUC": 0.9801,
-    "Precision": 0.8992,
-    "Recall": 0.9222,
-    "F1": 0.9106,
+    "AUC": 0.9841,
+    "Precision": 0.9006,
+    "Recall": 0.9618,
+    "F1": 0.9302,
     "confusion_matrix": [
       [
-        1653,
-        186
+        2223,
+        264
       ],
       [
-        140,
-        1660
+        95,
+        2392
       ]
     ],
-    "n_samples": 3639
+    "n_samples": 4974
   },
-  "n_train": 14555,
+  "n_train": 19894,
   "features": [
     "url_length",
     "host_length",
@@ -61,62 +61,62 @@
     "qr_source_sms"
   ],
   "fresh_test": {
-    "AUC": 0.9479,
-    "Precision": 0.8944,
-    "Recall": 0.7588,
-    "F1": 0.8211,
+    "AUC": 0.9428,
+    "Precision": 0.8677,
+    "Recall": 0.8264,
+    "F1": 0.8466,
     "confusion_matrix": [
       [
-        1545,
-        150
+        1461,
+        209
       ],
       [
-        404,
-        1271
+        288,
+        1371
       ]
     ],
-    "n_samples": 3370
+    "n_samples": 3329
   },
   "top_features": [
     {
       "feature": "host_entropy",
-      "importance": 2898
+      "importance": 2690
     },
     {
       "feature": "url_length",
-      "importance": 1816
+      "importance": 1709
     },
     {
       "feature": "host_length",
-      "importance": 1659
+      "importance": 1439
     },
     {
       "feature": "path_length",
-      "importance": 1099
+      "importance": 1056
     },
     {
       "feature": "tld_length",
-      "importance": 834
-    },
-    {
-      "feature": "digit_ratio_in_host",
-      "importance": 624
-    },
-    {
-      "feature": "query_length",
-      "importance": 507
+      "importance": 841
     },
     {
       "feature": "subdomain_entropy",
-      "importance": 500
+      "importance": 763
+    },
+    {
+      "feature": "digit_ratio_in_host",
+      "importance": 642
     },
     {
       "feature": "left_label_digit_ratio",
-      "importance": 453
+      "importance": 504
+    },
+    {
+      "feature": "query_length",
+      "importance": 422
     },
     {
       "feature": "left_label_word_ratio",
-      "importance": 291
+      "importance": 335
     }
   ]
 }

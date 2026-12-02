@@ -17,8 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from domain_age import load_cache, lookup, save_cache  # noqa: E402
-from features import get_host, registrable_domain  # noqa: E402
+from findphish.core.features import get_host, registrable_domain  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -79,7 +80,7 @@ def main(limit=None):
     # Each top level domain has its own registry, so the requests go to many
     # different servers. That keeps the rate reasonable everywhere.
     with ThreadPoolExecutor(max_workers=16) as pool:
-        for answer in pool.map(work, todo):
+        for _answer in pool.map(work, todo):
             done += 1
             if done % 500 == 0:
                 save_cache()

@@ -2,12 +2,46 @@ name: Check the code
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/**]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   tests:
+    name: tests on python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install the packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,qr,explain]"
+
+      - name: Run the tests
+        run: python -m pytest tests -q
+
+      - name: Say how much of the code the tests reach
+        run: |
+          pip install pytest-cov
+          python -m pytest tests -q --cov=findphish \
+            --cov-report=term-missing:skip-covered
+
+  lint:
+    name: linting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,11 +49,75 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
 
       - name: Install the packages
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install ruff
 
-      - name: Run the tests
-        run: python -m pytest tests -q
+      - name: Check the style
+        run: ruff check .
+
+  package:
+    name: build and install the package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install the packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install build
+
+      - name: Build the wheel and the source distribution
+        run: python -m build
+
+      - name: Check the model is in the wheel
+        run: |
+          python - <<'PYEOF'
+          import glob, zipfile
+          wheel = sorted(glob.glob("dist/*.whl"))[-1]
+          names = zipfile.ZipFile(wheel).namelist()
+          for wanted in ("findphish/resources/model.pkl",
+                         "findphish/resources/manifest.json",
+                         "findphish/resources/wordlist.txt"):
+              assert wanted in names, f"{wanted} is not in the wheel"
+          print("the model, the manifest and the word list are all in the wheel")
+          PYEOF
+
+      - name: Install the wheel somewhere else and use it
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install --upgrade pip
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/clean/bin/findphish --version
+          /tmp/clean/bin/findphish --help > /dev/null
+          /tmp/clean/bin/findphish check https://example.com --offline
+          /tmp/clean/bin/findphish doctor || true
+
+  audit:
+    name: check the dependencies for known problems
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install the packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install pip-audit
+
+      - name: Look for known problems
+        run: |
+          pip-audit -r requirements.txt || pip-audit

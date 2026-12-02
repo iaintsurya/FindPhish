@@ -11,12 +11,12 @@ import joblib
 import pandas as pd
 import shap
 from lightgbm import LGBMClassifier
-from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from features import FEATURE_NAMES, build_features  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from findphish.core.features import FEATURE_NAMES, build_features  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -84,7 +84,14 @@ def main():
     else:
         print('\nno fresh test set found, run build_dataset.py first')
 
-    joblib.dump(model, os.path.join(ROOT, 'model.pkl'))
+    # The model lives inside the package, because that is where the tool
+    # looks for it. There is only one copy, so a freshly trained model is
+    # always the one that gets used.
+    from findphish.core.resources import feature_fingerprint, model_path, write_manifest
+
+    target = model_path()
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    joblib.dump(model, target)
 
     import matplotlib
     matplotlib.use('Agg')
@@ -99,7 +106,7 @@ def main():
     plt.close('all')
 
     importance = sorted(
-        zip(FEATURE_NAMES, model.feature_importances_.tolist()),
+        zip(FEATURE_NAMES, model.feature_importances_.tolist(), strict=True),
         key=lambda pair: pair[1], reverse=True)
     metrics['top_features'] = [{'feature': f, 'importance': int(v)} for f, v in importance[:10]]
 
@@ -110,7 +117,27 @@ def main():
     for feature, value in importance[:10]:
         print(f'  {feature:28s} {value}')
 
-    print('\nwrote model.pkl, metrics.json, shap_summary.png')
+    # The manifest is written straight after the model, so the checksum in
+    # it can never be out of date.
+    import lightgbm
+
+    schema = {
+        'model_version': '1.1.0',
+        'feature_schema_version': '1',
+        'feature_count': len(FEATURE_NAMES),
+        'feature_names': list(FEATURE_NAMES),
+        'feature_fingerprint': feature_fingerprint(FEATURE_NAMES),
+        'framework': 'lightgbm',
+        'framework_version': lightgbm.__version__,
+        'training_dataset': 'data/urls.csv',
+        'evaluation_report': 'evaluation.json',
+        'thresholds': {'suspicious': 0.45, 'phishing': 0.80},
+    }
+    entries = write_manifest(schema=schema)
+    print(f'\nmanifest written for {target}')
+    print(f'  sha256 {entries["model.pkl"]["sha256"]}')
+
+    print('\nwrote the model, metrics.json, shap_summary.png')
 
 
 if __name__ == '__main__':

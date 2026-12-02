@@ -1,8 +1,10 @@
 """Work out how well FindPhish works, and say honestly what each part is worth.
 
-FindPhish has two stages:
+FindPhish has four stages:
   1. a model that reads the text of a link and spots patterns
   2. live lists of domains that are known to be serving phishing right now
+  3. a rule about how long ago the domain was registered
+  4. a rule about when the host name was first seen in passive DNS
 
 Each stage is measured on its own, and then they are measured together.
 
@@ -21,14 +23,22 @@ import sys
 
 import joblib
 import pandas as pd
-from sklearn.metrics import (confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score)
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from features import FEATURE_NAMES, build_features, get_host  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from findphish.core.features import FEATURE_NAMES, build_features, get_host  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(ROOT, 'model.pkl')
+def packaged_model_path() -> str:
+    """Where the model that the tool actually uses lives."""
+    from findphish.core.resources import model_path
+
+    return model_path()
+
+
+MODEL_PATH = packaged_model_path()
 FRESH_PATH = os.path.join(ROOT, 'data', 'test_fresh.csv')
 CERTPL_PATH = os.path.join(ROOT, 'data', 'raw', 'certpl.txt')
 OPENPHISH_PATH = os.path.join(ROOT, 'data', 'raw', 'openphish.txt')
@@ -126,7 +136,6 @@ def main():
     print('model alone, on links it never saw')
     print(json.dumps(report['model_only'], indent=2))
 
-
     # ---- broken down by where the links came from
     # Each source only holds one kind of link (a phishing feed or a safe
     # list), so the useful number per source is the detection rate.
@@ -146,6 +155,8 @@ def main():
     report['model_by_source'] = by_source
     print('\nmodel alone, split by where the links came from')
     print(json.dumps(by_source, indent=2))
+
+    y = fresh['label'].astype(int)
 
     # ---- the live check on its own, without any circularity
     known, held_out = build_honest_live_check()
@@ -167,17 +178,19 @@ def main():
 
     # ---- the domain age rule on its own
     # A domain registered in the last month is almost never a real site.
-    from domain_age import age_rule
+    from findphish.services.domain_age import age_rule
+    # the answers that were gathered while building the dataset
+    cache_dir = os.path.join(ROOT, 'data', 'raw')
     too_new = []
     for url in fresh['url']:
         try:
             # only the saved answers are used, so the numbers can be
             # repeated exactly without going to the network
-            too_new.append(bool(age_rule(url, cached_only=True)['too_new']))
+            too_new.append(bool(age_rule(url, cached_only=True,
+                                         cache_dir=cache_dir)['too_new']))
         except Exception:
             too_new.append(False)
     too_new = pd.Series(too_new, index=fresh.index)
-    y = fresh['label'].astype(int)
 
     report['domain_age_rule'] = {
         'links_flagged': int(too_new.sum()),
@@ -188,11 +201,60 @@ def main():
     print('\ndomain age rule on its own')
     print(json.dumps(report['domain_age_rule'], indent=2))
 
-    # ---- both stages together, still without circularity
     X = features_from_urls(fresh['url'].tolist())
-    model_flags = model.predict_proba(X)[:, 1] >= THRESHOLD
+    proba_all = model.predict_proba(X)[:, 1]
+    model_flags = pd.Series(proba_all >= THRESHOLD, index=fresh.index)
+
+    # ---- the passive dns rule on its own
+    # A host name that passive DNS has only ever seen for a few days is
+    # usually a campaign, including the ones that hide on shared hosting
+    # where there is no registration date to find.
+    from findphish.services.passive_dns import lookup as pdns_lookup
+    pdns_recent = []
+    for url in fresh['url']:
+        try:
+            found = pdns_lookup(get_host(url), cache_dir, cached_only=True)
+            pdns_recent.append(bool(found.recently_seen))
+        except Exception:
+            pdns_recent.append(False)
+    pdns_recent = pd.Series(pdns_recent, index=fresh.index)
+
+    report['passive_dns_rule'] = {
+        'links_flagged': int(pdns_recent.sum()),
+        'of_those_phishing': int((pdns_recent & (y == 1)).sum()),
+        'of_those_safe': int((pdns_recent & (y == 0)).sum()),
+        'phishing_links_total': int((y == 1).sum()),
+    }
+    print('\npassive dns rule on its own')
+    print(json.dumps(report['passive_dns_rule'], indent=2))
+
+    # ---- what passive DNS adds to each source, which is the point of it
+    # The interesting case is the phishing links that the model missed
+    # because they sit on a host name that looks like a real place.
+    pdns_by_source = {}
+    for source in sorted(fresh['source'].unique()):
+        part = fresh[fresh['source'] == source]
+        flags = pdns_recent.loc[part.index]
+        labels = part['label'].astype(int)
+        model_here = model_flags.loc[part.index]
+        missed = (labels == 1) & (~model_here)
+        caught_by_pdns = missed & flags
+        pdns_by_source[source] = {
+            'links': int(len(part)),
+            'kind': 'phishing' if labels.iloc[0] == 1 else 'safe',
+            'flagged_by_passive_dns': int(flags.sum()),
+            'links_the_model_missed': int(missed.sum()),
+            'of_those_caught_by_passive_dns': int(caught_by_pdns.sum()),
+        }
+    report['passive_dns_by_source'] = pdns_by_source
+    print('\npassive dns split by where the links came from')
+    print(json.dumps(pdns_by_source, indent=2))
+
+    # ---- the model and the live list together
     all_flags = flagged_by_live(known, fresh)
-    combined = pd.Series([m or l for m, l in zip(model_flags, all_flags)],
+    combined = pd.Series([model_flag or live_flag
+                         for model_flag, live_flag
+                         in zip(model_flags, all_flags, strict=True)],
                          index=fresh.index).astype(int)
 
     report['both_stages'] = {
@@ -203,22 +265,59 @@ def main():
         'confusion_matrix': confusion_matrix(y, combined).tolist(),
         'n_samples': int(len(y)),
     }
-    print('\nboth stages together')
+    print('\nmodel and live list together')
     print(json.dumps(report['both_stages'], indent=2))
 
-    # ---- all three together
-    everything = pd.Series([m or l or a for m, l, a
-                            in zip(model_flags, all_flags, too_new)],
+    # ---- everything together
+    everything = pd.Series([model_flag or live_flag or age_flag or dns_flag
+                            for model_flag, live_flag, age_flag, dns_flag
+                            in zip(model_flags, all_flags, too_new,
+                                     pdns_recent, strict=True)],
                            index=fresh.index).astype(int)
-    report['all_three'] = {
+    report['all_four'] = {
         'Precision': round(float(precision_score(y, everything)), 4),
         'Recall': round(float(recall_score(y, everything)), 4),
         'F1': round(float(f1_score(y, everything)), 4),
         'confusion_matrix': confusion_matrix(y, everything).tolist(),
         'n_samples': int(len(y)),
     }
-    print('\nall three together')
-    print(json.dumps(report['all_three'], indent=2))
+    print('\nall four stages together')
+    print(json.dumps(report['all_four'], indent=2))
+
+    # ---- what the tool would actually answer
+    # This uses the same rules the scanner uses, so the published numbers
+    # are the numbers a user gets.
+    from findphish.core.config import build_settings
+    from findphish.core.inference import Scanner
+    from findphish.core.results import FeedState, ScanResult, StageResult
+
+    scanner = Scanner(build_settings(offline=True))
+    final_flags = []
+    for position, url in enumerate(fresh['url']):
+        item = ScanResult(url=url)
+        item.model_score = float(proba_all[position])
+        item.feed_state = FeedState.LISTED if all_flags[position] else FeedState.NOT_CHECKED
+        if too_new[position]:
+            item.add_stage(StageResult("domain age", "found", "very new",
+                                       {"age_days": 0, "too_new": True}))
+        if pdns_recent[position]:
+            item.add_stage(StageResult("passive dns", "found", "first seen recently",
+                                       {"recently_seen": True}))
+        verdict = scanner._overall(item)
+        final_flags.append(1 if verdict.value == 'phishing' else 0)
+
+    final_flags = pd.Series(final_flags, index=fresh.index)
+    report['final_verdict'] = {
+        'note': 'the answer the tool gives, with every rule the same as the scanner',
+        'Precision': round(float(precision_score(y, final_flags)), 4),
+        'Recall': round(float(recall_score(y, final_flags)), 4),
+        'F1': round(float(f1_score(y, final_flags)), 4),
+        'confusion_matrix': confusion_matrix(y, final_flags).tolist(),
+        'n_samples': int(len(y)),
+        'phishing_verdicts': int(final_flags.sum()),
+    }
+    print('\nthe answer the tool actually gives')
+    print(json.dumps(report['final_verdict'], indent=2))
 
     with open(os.path.join(ROOT, 'evaluation.json'), 'w') as handle:
         json.dump(report, handle, indent=2)

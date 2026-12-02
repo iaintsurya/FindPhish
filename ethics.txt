@@ -8,7 +8,11 @@ What this tool does
 -------------------
   * It reads the link you give it as plain text.
   * It follows a redirect when the link points at a known shortener, because
-    the real destination is what matters.
+    the real destination is what matters. Only a fixed list of known
+    shorteners is followed, and every step of the way is checked.
+  * It may ask a domain registry or a passive DNS service about the domain
+    name, and only the domain name, never the whole link.
+  * It downloads public lists of domains that are serving phishing.
   * It never opens the page in a browser, never runs any code from it, and
     never asks for your username, password or any other detail.
 
@@ -20,6 +24,15 @@ What this tool does not do
     own judgement.
   * It is not a replacement for a browser warning, a password manager or
     two factor authentication.
+  * A link is never called safe. The wording is "likely safe based on the
+    checks that were available", because a check that could not be made
+    leaves the risk open.
+  * A newly registered domain or a host name seen for the first time is a
+    hint, not proof, and it is never turned into a phishing verdict on its
+    own.
+  * The wording checks in the message reader are a plain list of phrases.
+    They are not a trained model and they do not show that a message is
+    dishonest.
 
 Rules to follow
 ---------------
@@ -32,6 +45,11 @@ Rules to follow
     that are still up. Keep the dataset local and do not republish it.
   * Report any problem you find to the people who run the sites that are
     being abused.
+  * The offline mode exists for a reason. Use it when the links you are
+    checking are not yours and you would rather nothing left the machine.
+  * The command line tool stores nothing about the links you check. A
+    pasted message is read and then forgotten. Please do not paste in
+    anything you would not want written down.
 
 Safety reminders
 ----------------
