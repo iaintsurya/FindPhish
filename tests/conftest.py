@@ -1,4 +1,12 @@
-"""Fixtures shared by the tests."""
+"""Fixtures shared by the tests.
+
+The normal test suite must never reach the network: it must not depend on
+live threat feeds, RDAP, passive DNS, or arbitrary internet availability.
+Importing blocknetwork below makes every attempt to open a socket fail
+loudly for every test, so a network-dependent test fails explicitly instead
+of passing or failing depending on what happens to be reachable.
+"""
+import blocknetwork  # noqa: E402,F401,I001  apply the network guard for every test
 import os
 import sys
 
