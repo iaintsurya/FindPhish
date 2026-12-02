@@ -1,0 +1,3 @@
+http://paypal-security.com/verify/login
+https://phish.example/
+http://login.evil.example.com/account/verify
