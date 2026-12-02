@@ -62,11 +62,20 @@ def main():
     model.fit(X_train, y_train)
 
     metrics = {
-        'validation': score(model, X_test, y_test),
+        # Random internal validation: a held-out 20% of the training data,
+        # drawn with train_test_split. Useful during development but NOT the
+        # number worth quoting, because the test rows can still share hosts
+        # with training rows.
+        'validation': {
+            'split': 'random_internal_validation',
+            'method': 'train_test_split stratify=label test_size=0.2 random_state=42',
+            **score(model, X_test, y_test),
+        },
         'n_train': int(len(y_train)),
+        'n_validation': int(len(y_test)),
         'features': FEATURE_NAMES,
     }
-    print('\nvalidation split')
+    print('\nvalidation split (random internal hold-out)')
     print(json.dumps(metrics['validation'], indent=2))
 
     # Fresh test set: phishing URLs seen live today plus legitimate domains
@@ -76,8 +85,12 @@ def main():
         fresh = pd.read_csv(fresh_path)
         X_fresh = features_from_urls(fresh['url'].tolist())
         y_fresh = fresh['label'].astype(int)
-        metrics['fresh_test'] = score(model, X_fresh, y_fresh)
-        print('\nfresh test set (never seen during training)')
+        metrics['fresh_test'] = {
+            'split': 'independent_held_out_test',
+            'method': 'hosts and owned domains used in training are excluded',
+            **score(model, X_fresh, y_fresh),
+        }
+        print('\nfresh test set (independent held-out evaluation)')
         print(json.dumps(metrics['fresh_test'], indent=2))
 
         # The two stages of FindPhish are measured properly by evaluate.py
