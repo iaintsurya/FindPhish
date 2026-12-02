@@ -94,6 +94,16 @@ def test_the_offline_mode_says_the_live_lists_were_not_used():
     assert payload['feed']['state'] == 'not_checked'
 
 
+def test_the_explanation_is_in_the_json_output():
+    result = run('check', 'http://paypal-security.com/verify/login', '--offline',
+                 '--explain', '--format', 'json')
+    assert result.returncode == 1
+    payload = json.loads(result.stdout)
+    explanation = payload['results'][0]['explanation']
+    assert explanation is not None
+    assert explanation['contributions']
+
+
 def test_the_result_can_be_written_to_a_file(tmp_path):
     target = tmp_path / 'result.json'
     result = run('check', 'https://github.com', '--no-live', '--format', 'json',
