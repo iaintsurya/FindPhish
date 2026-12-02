@@ -7,7 +7,10 @@ import sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL = os.path.join(ROOT, 'model.pkl')
+sys.path.insert(0, ROOT)
+from findphish.core.resources import model_path  # noqa: E402
+
+MODEL = model_path()
 
 pytestmark = pytest.mark.skipif(
     not os.path.exists(MODEL),

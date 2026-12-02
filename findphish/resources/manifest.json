@@ -1,7 +1,7 @@
 {
   "model.pkl": {
-    "sha256": "65f93dcb43397900433d364fd96eb4af942ef893a028d1664cb8bac3f7d49a6b",
-    "size": 1381188
+    "sha256": "a32350d883a1defc6c3e9e2e097bbd8a346432aa0c86b2a557a5b969827b20ae",
+    "size": 1381540
   },
   "schema": {
     "evaluation_report": "evaluation.json",
@@ -53,7 +53,7 @@
     "feature_schema_version": "1",
     "framework": "lightgbm",
     "framework_version": "4.7.0",
-    "model_version": "1.0.0",
+    "model_version": "1.1.0",
     "thresholds": {
       "phishing": 0.8,
       "suspicious": 0.45
