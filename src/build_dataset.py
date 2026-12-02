@@ -136,11 +136,33 @@ def load_crawl_legit():
         return [(line.strip(), 'commoncrawl') for line in f if line.strip().startswith('http')]
 
 
+def load_shared_legit():
+    """Honest links that live on shared hosting platforms.
+
+    These come from fetch_shared_legit.py. They are the missing half of
+    the shared hosting picture: without them the model only ever sees
+    attacks on pages.dev and vercel.app, and it learns that shared hosting
+    means phishing.
+    """
+    path = os.path.join(RAW, 'legit_shared.txt')
+    if not os.path.exists(path):
+        print('no shared hosting file found, run fetch_shared_legit.py first')
+        return []
+    with open(path, encoding='utf-8', errors='ignore') as f:
+        return [(line.strip(), 'shared_legit') for line in f
+                if line.strip().startswith('http')]
+
+
 SHARED_PLATFORMS = ('pages.dev', 'vercel.app', 'blogspot.com', 'netlify.app',
                      'workers.dev', 'web.app', 'firebaseapp.com', 'weebly.com',
                      'github.io', 'herokuapp.com', 'wixsite.com', 'square.site',
                      'glitch.me', 'azurewebsites.net', '000webhostapp.com',
                      'app.dev', 's3.amazonaws.com', 'cloudfront.net')
+
+
+# How many extra copies a shared hosted example gets. The honest side is
+# given the same treatment, so neither class is favoured by the platform.
+SHARED_REPEATS = 2
 
 
 def on_shared_platform(url):
@@ -186,6 +208,7 @@ def main(n_legit=9000, seed=42):
     certpl = load_certpl()
     tranco = load_tranco()
     crawl_legit = load_crawl_legit()
+    shared_legit = load_shared_legit()
 
     # Phishing seen live today is kept entirely aside as the fresh test set.
     seen = set()
@@ -214,79 +237,89 @@ def main(n_legit=9000, seed=42):
     fresh_legit_domains = tranco_domains[n_legit:n_legit + 1500]
 
 
+    # The Common Crawl links are split by host name, so the same site is
+    # never on both sides of the split.
+    crawl_train = []
+    crawl_fresh = []
+    if crawl_legit:
+        by_host = {}
+        for url, source in crawl_legit:
+            by_host.setdefault(url.split('/')[2].lower(), []).append((url, source))
+        hosts = sorted(by_host)
+        rng.shuffle(hosts)
+        for position, host in enumerate(hosts):
+            target = crawl_train if position % 2 == 0 else crawl_fresh
+            target.extend(by_host[host])
+
     # training pool: phishing army + as many legit domains as we have phish
     legit_pool = build_legit(legit_domains, rng)
+    legit_pool += crawl_train
+    legit_pool += shared_legit
     phish_pool = [(add_path_and_query(url, rng), src) for url, src in army_urls]
     phish_pool += [(add_path_and_query(url, rng), src) for url, src in database]
     rng.shuffle(phish_pool)
 
     # Modern campaigns hide on shared platforms such as pages.dev and
-    # vercel.app. Those are only a small share of the blocklists, so they get
-    # repeated a few times so the model learns to judge them on their own
-    # merits instead of treating shared hosting as proof of phishing.
+    # vercel.app. Those are only a small share of the blocklists, so they
+    # are given a few extra copies, which makes the model judge them on
+    # their own merits instead of treating shared hosting as proof of
+    # phishing.
+    #
+    # This used to happen twice, once here and once further down, which
+    # gave those examples five copies while the honest shared hosted
+    # examples only had three. The model then learned that shared hosting
+    # means phishing all over again, which is the trap this whole change
+    # was meant to close. It now happens once, and the honest side is
+    # weighted the same way below.
     shared = [item for item in phish_pool if on_shared_platform(item[0])]
     if shared:
-        phish_pool = phish_pool + shared * 2
+        phish_pool = phish_pool + shared * SHARED_REPEATS
         rng.shuffle(phish_pool)
 
-    # Modern campaigns hide on shared platforms such as pages.dev and
-    # vercel.app. Those are only a small share of the blocklists, so they get
-    # repeated a few times so the model learns to judge them on their own
-    # merits instead of treating shared hosting as proof of phishing.
-    def on_shared_hosting(url):
-        host = url.split('/')[2].lower() if url.count('/') > 2 else ''
-        return any(host.endswith(platform) for platform in
-                   ('pages.dev', 'vercel.app', 'blogspot.com', 'netlify.app',
-                    'workers.dev', 'web.app', 'firebaseapp.com', 'weebly.com',
-                    'github.io', 'herokuapp.com', 'wixsite.com', 'square.site',
-                    'glitch.me', 'azurewebsites.net', '000webhostapp.com',
-                    'app.dev', 's3.amazonaws.com', 'cloudfront.net'))
-
-    shared = [item for item in phish_pool if on_shared_hosting(item[0])]
-    if shared:
-        phish_pool = phish_pool + shared * 2
-        rng.shuffle(phish_pool)
+    # The honest side gets the same treatment, so neither class is
+    # favoured by the platform it happens to sit on.
+    honest_shared = [item for item in legit_pool if on_shared_platform(item[0])]
+    if honest_shared:
+        legit_pool = legit_pool + honest_shared * SHARED_REPEATS
+        rng.shuffle(legit_pool)
 
     # Keep the two classes the same size, so the model is not pushed towards
     # one of them just by how many examples there are.
     n = min(len(legit_pool), len(phish_pool))
+    rng.shuffle(legit_pool)
+    rng.shuffle(phish_pool)
     legit_pool = legit_pool[:n]
     phish_pool = phish_pool[:n]
 
     rows = [{'url': u, 'label': 0, 'source': s} for u, s in legit_pool]
     rows += [{'url': u, 'label': 1, 'source': s} for u, s in phish_pool]
 
-    # Real URLs from Common Crawl go into training as well. These include
-    # honest sites hosted on pages.dev, vercel.app, weebly.com and similar
-    # platforms. Without them the model treats shared hosting as proof of
-    # phishing and misses most modern campaigns.
-    # Common Crawl gives real URLs from shared hosting platforms. Half of
-    # them go into training and half are held back for the test set, so the
-    # model sees honest pages on those platforms during learning and is
-    # still tested on pages it has never seen.
-    if crawl_legit:
-        half = len(crawl_legit) // 2
-        crawl_train = crawl_legit[:half]
-        crawl_shared = [item for item in crawl_train if on_shared_platform(item[0])]
-        if crawl_shared:
-            crawl_train = crawl_train + crawl_shared * 2
-        rows += [{'url': u, 'label': 0, 'source': s} for u, s in crawl_train]
-
     rng.shuffle(rows)
 
     fresh_rows = []
     fresh_legit = build_legit(fresh_legit_domains, rng)
-    fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish]
+
+    # The test links are chosen by host name, not by row, so that a site
+    # cannot appear on both sides of the split. The hosts that were used
+    # for training are left out of the test set completely.
+    # The hosts that were used for training. OpenPhish is not in here,
+    # because it was never trained on, and it is the fairest fresh list
+    # there is.
+    training_hosts = {url.split('/')[2].lower()
+                      for url, _ in army + database}
+    training_hosts |= {url.split('/')[2].lower() for url, _ in crawl_train}
+    training_hosts |= {url.split('/')[2].lower() for url, _ in shared_legit}
+
+    fresh_phish = [(add_path_and_query(url, rng), src) for url, src in openphish
+                   if url.split('/')[2].lower() not in training_hosts]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'tranco_fresh'} for u, s in fresh_legit]
     fresh_rows += [{'url': u, 'label': 0, 'source': 'commoncrawl_fresh'}
-                   for u, s in crawl_legit[len(crawl_legit) // 2:]]
+                   for u, s in crawl_fresh]
     fresh_rows += [{'url': u, 'label': 1, 'source': s} for u, s in fresh_phish]
 
     # CERT.PL entries are the fairest test of all: they are mostly absent
     # from the training lists, so they show how the model handles attacks
     # that were not part of what it learned.
-    training_hosts = {url.split('/')[2].lower()
-                      for url, _ in army + database + openphish}
     certpl_only = [(url, src) for url, src in certpl
                    if url.split('/')[2].lower() not in training_hosts]
     rng.shuffle(certpl_only)
