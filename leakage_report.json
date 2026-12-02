@@ -1,0 +1,67 @@
+{
+  "shared_hosting_in_training": {
+    "blogspot.com": {
+      "phishing": 91,
+      "safe": 198
+    },
+    "github.io": {
+      "phishing": 99,
+      "safe": 147
+    },
+    "glitch.me": {
+      "phishing": 32,
+      "safe": 114
+    },
+    "herokuapp.com": {
+      "phishing": 6,
+      "safe": 204
+    },
+    "netlify.app": {
+      "phishing": 74,
+      "safe": 210
+    },
+    "pages.dev": {
+      "phishing": 363,
+      "safe": 225
+    },
+    "s3.amazonaws.com": {
+      "phishing": 5,
+      "safe": 9
+    },
+    "vercel.app": {
+      "phishing": 208,
+      "safe": 150
+    },
+    "web.app": {
+      "phishing": 332,
+      "safe": 99
+    },
+    "weebly.com": {
+      "phishing": 194,
+      "safe": 255
+    },
+    "wixsite.com": {
+      "phishing": 37,
+      "safe": 300
+    },
+    "workers.dev": {
+      "phishing": 102,
+      "safe": 222
+    }
+  },
+  "sources_used_on_both_sides": [],
+  "test_class_balance": {
+    "0": 1670,
+    "1": 1659
+  },
+  "the_same_host_on_both_sides": 0,
+  "the_same_link_on_both_sides": 0,
+  "the_same_owned_domain_on_both_sides": 38,
+  "training_class_balance": {
+    "0": 12434,
+    "1": 12434
+  },
+  "training_distinct_links": 22905,
+  "training_links": 24868,
+  "training_repeated_links": 1963
+}
