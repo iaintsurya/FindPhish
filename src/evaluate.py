@@ -28,8 +28,8 @@ from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from findphish.core.features import FEATURE_NAMES, build_features, get_host  # noqa: E402
 from findphish.core.evaluation import calibration_report, evaluate_url_shapes  # noqa: E402
+from findphish.core.features import FEATURE_NAMES, build_features, get_host  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def packaged_model_path() -> str:
