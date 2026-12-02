@@ -500,7 +500,7 @@ The rules the code follows:
 python -m pytest tests -q
 ```
 
-There are 227 tests. They do not use the network and they do not depend on a
+There are 237 tests. They do not use the network and they do not depend on a
 domain still being on a public list, so they give the same answer every
 time. The network is replaced with fixtures wherever a test needs it.
 
