@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from findphish.core.features import FEATURE_NAMES, build_features, get_host  # noqa: E402
+from findphish.core.evaluation import calibration_report, evaluate_url_shapes  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def packaged_model_path() -> str:
@@ -130,6 +131,20 @@ def main():
     fresh = pd.read_csv(FRESH_PATH)
 
     report = {'threshold': THRESHOLD}
+
+    # Independent fresh-test diagnostics; no calibration transform is fitted.
+    X_eval = features_from_urls(fresh['url'].tolist())
+    y_eval = fresh['label'].astype(int)
+    scores_eval = model.predict_proba(X_eval)[:, 1]
+    report['calibration_diagnostics'] = calibration_report(
+        y_eval.tolist(), scores_eval.tolist())
+    report['model_by_url_shape'] = evaluate_url_shapes(
+        fresh['url'].tolist(), y_eval.tolist(), scores_eval.tolist(),
+        threshold=THRESHOLD)
+    print('\\nprobability calibration diagnostics (no transform applied)')
+    print(json.dumps(report['calibration_diagnostics'], indent=2))
+    print('\\nmodel performance by URL shape')
+    print(json.dumps(report['model_by_url_shape'], indent=2))
 
     # ---- the model on its own, on every link it never saw during training
     report['model_only'] = score_frame(model, fresh)
