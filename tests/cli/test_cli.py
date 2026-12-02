@@ -219,9 +219,51 @@ def test_the_feed_status_says_when_a_feed_is_missing(tmp_path):
 
 
 def test_the_feed_refresh_reports_what_happened(tmp_path):
-    result = run('feeds', 'refresh', '--cache-dir', str(tmp_path))
-    # it may or may not reach the network, but it must say which
+    """Feed refresh works offline using a local override directory.
+
+    The override directory replaces the network download, so the test is
+    deterministic and never reaches out to CERT.PL or OpenPhish.
+    """
+    environment = dict(os.environ)
+    environment['NO_COLOR'] = '1'
+    environment.pop('FINDPHISH_CACHE_DIR', None)
+    environment.pop('FINDPHISH_OFFLINE', None)
+    environment.pop('FINDPHISH_NO_LIVE', None)
+    # point the feed downloader at local fixtures instead of the network
+    environment['FINDPHISH_FEED_OVERRIDE_DIR'] = str(FIXTURES)
+    result = subprocess.run(
+        [sys.executable, '-m', 'findphish', 'feeds', 'refresh',
+         '--cache-dir', str(tmp_path)],
+        capture_output=True, text=True, timeout=300,
+        cwd=ROOT, env=environment)
+    assert result.returncode == 0, result.stderr
     assert 'certpl' in result.stderr
+    assert 'openphish' in result.stderr
+    # both fixtures were copied into the cache folder
+    assert (tmp_path / 'certpl.txt').exists()
+    assert (tmp_path / 'openphish.txt').exists()
+
+
+def test_the_feed_refresh_reports_a_failed_download(tmp_path):
+    """A feed that is missing from the override directory reports failure."""
+
+    empty_dir = tmp_path / 'empty'
+    empty_dir.mkdir()
+    environment = dict(os.environ)
+    environment['NO_COLOR'] = '1'
+    environment.pop('FINDPHISH_CACHE_DIR', None)
+    environment.pop('FINDPHISH_OFFLINE', None)
+    environment.pop('FINDPHISH_NO_LIVE', None)
+    environment['FINDPHISH_FEED_OVERRIDE_DIR'] = str(empty_dir)
+    result = subprocess.run(
+        [sys.executable, '-m', 'findphish', 'feeds', 'refresh',
+         '--cache-dir', str(tmp_path)],
+        capture_output=True, text=True, timeout=300,
+        cwd=ROOT, env=environment)
+    # neither fixture exists in the empty override directory
+    assert result.returncode == 1
+    assert 'certpl' in result.stderr
+    assert 'openphish' in result.stderr
 
 
 # ---------------------------------------------------------------- model

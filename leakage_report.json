@@ -1,4 +1,5 @@
 {
+  "how_many_test_links_are_affected_by_real_leakage": 0,
   "shared_hosting_in_training": {
     "blogspot.com": {
       "phishing": 91,
@@ -51,12 +52,82 @@
   },
   "sources_used_on_both_sides": [],
   "test_class_balance": {
-    "0": 1670,
-    "1": 1659
+    "0": 1647,
+    "1": 1589
   },
+  "the_leaking_domains": [],
   "the_same_host_on_both_sides": 0,
+  "the_same_hosting_platform_on_both_sides": 13,
   "the_same_link_on_both_sides": 0,
-  "the_same_owned_domain_on_both_sides": 38,
+  "the_same_owned_domain_on_both_sides": 13,
+  "the_same_owned_domain_that_is_real_leakage": 0,
+  "the_shared_platforms_that_overlap": [
+    {
+      "domain": "b-cdn.net",
+      "test_hosts": 29,
+      "training_hosts": 1
+    },
+    {
+      "domain": "base44.app",
+      "test_hosts": 1,
+      "training_hosts": 3
+    },
+    {
+      "domain": "blogger.com",
+      "test_hosts": 1,
+      "training_hosts": 2
+    },
+    {
+      "domain": "eu.cc",
+      "test_hosts": 143,
+      "training_hosts": 55
+    },
+    {
+      "domain": "godaddysites.com",
+      "test_hosts": 2,
+      "training_hosts": 15
+    },
+    {
+      "domain": "jimdofree.com",
+      "test_hosts": 1,
+      "training_hosts": 2
+    },
+    {
+      "domain": "serv00.net",
+      "test_hosts": 5,
+      "training_hosts": 1
+    },
+    {
+      "domain": "surge.sh",
+      "test_hosts": 4,
+      "training_hosts": 4
+    },
+    {
+      "domain": "tw1.ru",
+      "test_hosts": 11,
+      "training_hosts": 3
+    },
+    {
+      "domain": "us.cc",
+      "test_hosts": 1,
+      "training_hosts": 2
+    },
+    {
+      "domain": "weebly.com",
+      "test_hosts": 3,
+      "training_hosts": 273
+    },
+    {
+      "domain": "xsph.ru",
+      "test_hosts": 1,
+      "training_hosts": 9
+    },
+    {
+      "domain": "zya.me",
+      "test_hosts": 1,
+      "training_hosts": 2
+    }
+  ],
   "training_class_balance": {
     "0": 12434,
     "1": 12434
