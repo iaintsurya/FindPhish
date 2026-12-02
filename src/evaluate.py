@@ -32,7 +32,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from findphish.core.features import FEATURE_NAMES, build_features, get_host  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_PATH = os.path.join(ROOT, 'model.pkl')
+def packaged_model_path() -> str:
+    """Where the model that the tool actually uses lives."""
+    from findphish.core.resources import model_path
+
+    return model_path()
+
+
+MODEL_PATH = packaged_model_path()
 FRESH_PATH = os.path.join(ROOT, 'data', 'test_fresh.csv')
 CERTPL_PATH = os.path.join(ROOT, 'data', 'raw', 'certpl.txt')
 OPENPHISH_PATH = os.path.join(ROOT, 'data', 'raw', 'openphish.txt')
@@ -196,8 +203,8 @@ def main():
     print(json.dumps(report['domain_age_rule'], indent=2))
 
     X = features_from_urls(fresh['url'].tolist())
-    model_flags = pd.Series(model.predict_proba(X)[:, 1] >= THRESHOLD,
-                            index=fresh.index)
+    proba_all = model.predict_proba(X)[:, 1]
+    model_flags = pd.Series(proba_all >= THRESHOLD, index=fresh.index)
 
     # ---- the passive dns rule on its own
     # A host name that passive DNS has only ever seen for a few days is
@@ -273,6 +280,41 @@ def main():
     }
     print('\nall four stages together')
     print(json.dumps(report['all_four'], indent=2))
+
+    # ---- what the tool would actually answer
+    # This uses the same rules the scanner uses, so the published numbers
+    # are the numbers a user gets.
+    from findphish.core.config import build_settings
+    from findphish.core.inference import Scanner
+    from findphish.core.results import FeedState, ScanResult, StageResult
+
+    scanner = Scanner(build_settings(offline=True))
+    final_flags = []
+    for position, url in enumerate(fresh['url']):
+        item = ScanResult(url=url)
+        item.model_score = float(proba_all[position])
+        item.feed_state = FeedState.LISTED if all_flags[position] else FeedState.NOT_CHECKED
+        if too_new[position]:
+            item.add_stage(StageResult("domain age", "found", "very new",
+                                       {"age_days": 0, "too_new": True}))
+        if pdns_recent[position]:
+            item.add_stage(StageResult("passive dns", "found", "first seen recently",
+                                       {"recently_seen": True}))
+        verdict = scanner._overall(item)
+        final_flags.append(1 if verdict.value == 'phishing' else 0)
+
+    final_flags = pd.Series(final_flags, index=fresh.index)
+    report['final_verdict'] = {
+        'note': 'the answer the tool gives, with every rule the same as the scanner',
+        'Precision': round(float(precision_score(y, final_flags)), 4),
+        'Recall': round(float(recall_score(y, final_flags)), 4),
+        'F1': round(float(f1_score(y, final_flags)), 4),
+        'confusion_matrix': confusion_matrix(y, final_flags).tolist(),
+        'n_samples': int(len(y)),
+        'phishing_verdicts': int(final_flags.sum()),
+    }
+    print('\nthe answer the tool actually gives')
+    print(json.dumps(report['final_verdict'], indent=2))
 
     with open(os.path.join(ROOT, 'evaluation.json'), 'w') as handle:
         json.dump(report, handle, indent=2)
