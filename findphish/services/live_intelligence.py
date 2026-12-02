@@ -143,11 +143,35 @@ def load_feed(cache_dir: str, feed: Feed, refresh: bool = False) -> tuple[set[st
 
 
 def refresh_feed(cache_dir: str, feed: Feed) -> str:
-    """Download a feed, keeping the old copy if the download fails."""
+    """Download a feed, keeping the old copy if the download fails.
+
+    With FINDPHISH_FEED_OVERRIDE_DIR set, the feed is read from a local
+    file instead of the network. This keeps the command deterministic and
+    offline in tests and during development.
+    """
+    override_dir = os.environ.get("FINDPHISH_FEED_OVERRIDE_DIR")
     os.makedirs(cache_dir, exist_ok=True)
     path = feed_path(cache_dir, feed)
     temporary = path + ".tmp"
+
+    def _load_from_override() -> str:
+        """Copy a local fixture into place instead of downloading."""
+        if not override_dir:
+            return "failed"
+        source = os.path.join(override_dir, feed.filename)
+        if not os.path.exists(source):
+            return "failed"
+        with open(source, "rb") as source_handle:
+            with open(temporary, "wb") as handle:
+                handle.write(source_handle.read())
+        os.replace(temporary, path)
+        with _cache_lock:
+            _memory_cache.pop((os.path.abspath(cache_dir), feed.name), None)
+        return "refreshed"
+
     try:
+        if override_dir:
+            return _load_from_override()
         response = requests.get(feed.url, timeout=TIMEOUT,
                                 headers={"User-Agent": USER_AGENT}, stream=True)
         response.raise_for_status()
@@ -174,7 +198,7 @@ def refresh_feed(cache_dir: str, feed: Feed) -> str:
     # the file is only moved into place once it is complete
     os.replace(temporary, path)
     with _cache_lock:
-        _memory_cache.pop(feed.name, None)
+        _memory_cache.pop((os.path.abspath(cache_dir), feed.name), None)
     return "refreshed"
 
 
