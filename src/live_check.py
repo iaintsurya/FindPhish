@@ -15,7 +15,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from features import get_host, registrable_domain  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from findphish.core.features import get_host, registrable_domain  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -51,7 +52,7 @@ def download_list(force=False):
 
     os.makedirs(RAW, exist_ok=True)
     headers = {'User-Agent': 'Mozilla/5.0 (compatible; FindPhish research project)'}
-    for name, url, path in SOURCES:
+    for _name, url, path in SOURCES:
         if not force and list_is_fresh(path):
             continue
         try:
@@ -80,7 +81,7 @@ def load_known_domains(refresh=False):
                 return set()
 
     domains = set()
-    for name, url, path in SOURCES:
+    for _name, _url, path in SOURCES:
         if not os.path.exists(path):
             continue
         with open(path, encoding='utf-8', errors='ignore') as handle:
