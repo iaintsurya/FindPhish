@@ -20,9 +20,7 @@ A feed that could not be reached must never be shown as a clean result.
 """
 from __future__ import annotations
 
-import json
 import os
-import shutil
 import threading
 import time
 from dataclasses import dataclass, field

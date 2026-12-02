@@ -13,7 +13,7 @@ import io
 import json
 import os
 import sys
-from typing import Any, Iterable
+from collections.abc import Iterable
 
 from rich.console import Console
 from rich.table import Table

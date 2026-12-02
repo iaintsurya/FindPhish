@@ -4,13 +4,10 @@ from __future__ import annotations
 import json
 import os
 
-import typer
 from rich.table import Table
 
-from findphish.cli.errors import FileProblem
 from findphish.cli.output import stdout_console
-from findphish.core.config import (build_settings, config_file_path, load_config,
-                                   save_config)
+from findphish.core.config import build_settings, config_file_path, load_config, save_config
 
 
 def run_config_show(settings) -> int:

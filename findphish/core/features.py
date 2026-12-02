@@ -366,7 +366,7 @@ def build_features(url, qr_source='none'):
         return False
 
     # A domain that the brand really owns.
-    for brand, domains in BRAND_DOMAINS.items():
+    for _brand, domains in BRAND_DOMAINS.items():
         if reg_domain in domains:
             brand_exact = 1
             break

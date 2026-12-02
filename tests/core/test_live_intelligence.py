@@ -13,11 +13,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from findphish.core.domains import (host_matches_listed, public_suffix,  # noqa: E402
-                                    registrable_domain)
+from findphish.core.domains import host_matches_listed, public_suffix, registrable_domain  # noqa: E402
 from findphish.services import live_intelligence  # noqa: E402
-from findphish.services.live_intelligence import (FEEDS, Feed,  # noqa: E402
-                                                  check_domain, feed_status)
+from findphish.services.live_intelligence import FEEDS, check_domain, feed_status  # noqa: E402
 
 CERTPL = FEEDS[0]
 OPENPHISH = FEEDS[1]

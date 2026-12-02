@@ -1,15 +1,12 @@
 """The command that explains a verdict."""
 from __future__ import annotations
 
-import os
-
-import typer
 from rich.table import Table
 
 from findphish.cli.errors import FileProblem, ModelProblem
 from findphish.cli.output import stderr_console, stdout_console
 from findphish.core.config import Settings
-from findphish.core.features import FEATURE_NAMES, build_features
+from findphish.core.features import FEATURE_NAMES
 from findphish.core.inference import Scanner, feature_frame
 from findphish.core.results import Verdict
 from findphish.services.explanations import explain as make_explanation

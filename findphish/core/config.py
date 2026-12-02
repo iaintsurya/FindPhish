@@ -77,7 +77,7 @@ class Settings:
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
-    def replace(self, **changes: Any) -> "Settings":
+    def replace(self, **changes: Any) -> Settings:
         """A copy with some values changed."""
         data = self.to_dict()
         data.update({key: value for key, value in changes.items() if value is not None})

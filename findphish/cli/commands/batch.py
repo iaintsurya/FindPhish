@@ -4,11 +4,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-import typer
-from rich.progress import Progress, TextColumn, BarColumn
+from rich.progress import BarColumn, Progress, TextColumn
 
 from findphish.cli.errors import FileProblem
-from findphish.cli.output import render_format, stderr_console, stdout_console
+from findphish.cli.output import render_format, stderr_console
 from findphish.core.config import Settings
 from findphish.core.inference import Scanner
 from findphish.core.results import ScanResult, Verdict

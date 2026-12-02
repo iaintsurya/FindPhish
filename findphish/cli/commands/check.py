@@ -1,8 +1,6 @@
 """The command that checks a link."""
 from __future__ import annotations
 
-import typer
-
 from findphish.cli.output import render_result, stderr_console, stdout_console
 from findphish.core.config import Settings
 from findphish.core.inference import Scanner
@@ -22,7 +20,7 @@ def run_check(url: str, settings: Settings, output_format: str = "text",
 
     explanation = None
     if explain and result.verdict is not Verdict.INVALID:
-        from findphish.core.features import FEATURE_NAMES, build_features
+        from findphish.core.features import FEATURE_NAMES
         from findphish.core.inference import feature_frame
         from findphish.services.explanations import explain as make_explanation
 

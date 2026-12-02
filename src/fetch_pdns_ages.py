@@ -73,7 +73,7 @@ def main(limit=None, workers=4):
         return 0
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for answer in pool.map(work, todo):
+        for _answer in pool.map(work, todo):
             done += 1
             if done % 100 == 0:
                 save_cache(CACHE, cache)

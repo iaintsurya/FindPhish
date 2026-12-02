@@ -7,8 +7,8 @@ from rich.table import Table
 
 from findphish.cli.output import stderr_console, stdout_console, write_output
 from findphish.core.config import Settings
-from findphish.core.inspection import inspect, verdict_note
 from findphish.core.inference import Scanner
+from findphish.core.inspection import inspect, verdict_note
 from findphish.core.results import Verdict
 
 SEVERITY_STYLE = {"warning": "yellow", "info": "cyan"}
